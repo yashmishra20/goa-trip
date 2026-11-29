@@ -21,10 +21,11 @@ function tick() {
   const t = new Date("2026-12-24T19:00:00+05:30") - new Date();
   const el = $("#countdown");
   if (t <= 0) { el.innerHTML = `<div><b>🌴</b><span>We're in Goa</span></div>`; return; }
-  const d = Math.floor(t / 864e5), h = Math.floor(t / 36e5) % 24, m = Math.floor(t / 6e4) % 60;
-  el.innerHTML = `<div><b>${d}</b><span>days</span></div><div><b>${h}</b><span>hours</span></div><div><b>${m}</b><span>mins</span></div><div style="text-align:left"><b style="font-size:15px">to wheels-down</b><span>Mopa · 24 Dec, 7 PM</span></div>`;
+  const v = [Math.floor(t / 864e5), Math.floor(t / 36e5) % 24, Math.floor(t / 6e4) % 60, Math.floor(t / 1e3) % 60], lab = ["days", "hours", "mins", "secs"];
+  if (!el.dataset.built) { el.dataset.built = 1; el.innerHTML = lab.map(l => `<div><b></b><span>${l}</span></div>`).join("") + `<p class="cdnote">until wheels-down at Mopa · Thu 24 Dec, 7:00 PM</p>`; }
+  el.querySelectorAll("b").forEach((b, k) => { const s = String(v[k]).padStart(2, "0"); if (b.textContent !== s) { b.textContent = s; b.classList.remove("flip"); void b.offsetWidth; b.classList.add("flip"); } });
 }
-tick(); setInterval(tick, 30000);
+tick(); setInterval(tick, 1000);
 
 /* ---------- food card ---------- */
 let fPure = false, fNI = false, fBar = false, fMax = 1e9, fQ = "";

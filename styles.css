@@ -25,7 +25,12 @@ img{max-width:100%}
 h1,h2,h3,h4{font-family:var(--font);letter-spacing:-.022em;margin:0}
 
 /* ---------- stage ---------- */
-#stage{position:fixed;inset:0;z-index:-2;display:block}
+#stage{position:fixed;inset:0;z-index:-2;background:#0b0b14;overflow:hidden}
+.layer{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease;background-size:cover;background-position:center}
+.layer.on{opacity:1}
+.layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease,filter .6s linear;transform-origin:50% 60%;will-change:transform}
+.layer.ready video{opacity:1}
+.layer .shade{position:absolute;inset:0}
 .vignette{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 40%,transparent 55%,rgba(0,0,0,.28) 100%)}
 .progress{position:fixed;left:0;top:0;height:3px;width:100%;z-index:90;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--teal),var(--blue),var(--purple),var(--pink),var(--orange))}
 
@@ -304,3 +309,31 @@ details.alts ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}details.alts l
 }
 .hero .hero-chips{display:none}.hero-cta{margin-bottom:0}
 .say{display:block}.say blockquote{display:block;width:100%;padding-right:34px}.say figcaption{width:100%}.say:before{font-size:84px;top:-4px;opacity:.14}
+
+/* ===== v5: real footage, stronger contrast ===== */
+.sec>.wrap{background:rgba(255,255,255,.9);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(255,255,255,.7);box-shadow:0 40px 100px -20px rgba(0,0,0,.55)}
+.sec.alt>.wrap{background:rgba(248,249,252,.92)}
+.is-night .sec>.wrap{box-shadow:0 40px 120px -10px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.12)}
+.sechead p,.mut,.fc .row,.ti p,.club p{color:#55565c}
+.mega,.interlude h2{text-shadow:0 6px 40px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35)}
+.lede,.il-s,.il-k{text-shadow:0 2px 14px rgba(0,0,0,.6)}
+.grad{filter:drop-shadow(0 6px 24px rgba(0,0,0,.45))}
+.countdown{gap:12px}
+.countdown div{min-width:96px;background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.28)}
+.countdown b{font-size:40px;display:block}
+.countdown b.flip{animation:flip .45s cubic-bezier(.22,1,.36,1)}
+@keyframes flip{from{transform:translateY(-35%);opacity:0}to{transform:none;opacity:1}}
+.cdnote{flex-basis:100%;margin:6px 0 0;font:600 14px var(--font);color:#fff;opacity:.92;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.btn.ghost{background:rgba(0,0,0,.3)}
+.bento>div{box-shadow:0 14px 34px -10px rgba(0,0,0,.35)}
+.b-big{background:linear-gradient(145deg,#0058d6,#0a84ff 45%,#18b8a6)}
+.b-sun{background:linear-gradient(145deg,#ff7a00,#ff2d55)}
+.b-food{background:linear-gradient(145deg,#0f9d58,#066b4a)}
+.b-club{background:linear-gradient(145deg,#12121a,#4b2bd6 70%,#a53be0)}
+.b-bud{background:linear-gradient(145deg,#ffcc00,#ff9500)}
+.bento p{opacity:1;font-weight:500}
+.gl{background:linear-gradient(160deg,#0a84ff,#0050c8);box-shadow:0 14px 30px -12px rgba(0,0,0,.4)}
+.gl.party{background:linear-gradient(160deg,#ff7a00,#ff2d55 60%,#a53be0)}.gl.late{background:linear-gradient(160deg,#4b2bd6,#a53be0 60%,#ff2d55)}
+.gl:nth-child(2){background:linear-gradient(160deg,#0f9d58,#0a6fd6)}.gl:nth-child(6){background:linear-gradient(160deg,#ff9500,#e0531f 55%,#0f9d58)}
+.gl small{opacity:1}
+@media (max-width:760px){.countdown div{min-width:68px;padding:10px 8px}.countdown div:nth-child(4){display:block}.countdown b{font-size:28px}.cdnote{font-size:12.5px}}
