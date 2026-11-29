@@ -12,18 +12,25 @@
 
   /* Free stock footage (Mixkit licence). g = colour fallback if a clip can't load. */
   const SCENES = {
-    dawn:    { id: 1086,  night: 0, tint: "rgba(20,30,70,.38)",  g: "linear-gradient(#27306e,#c66a97 55%,#ffb88c)" },
-    lagoon:  { id: 51500, night: 0, tint: "rgba(0,40,70,.30)",   g: "linear-gradient(#0a84ff,#40c8e0 60%,#bff3ea)" },
-    palms:   { id: 4645,  night: 0, tint: "rgba(0,35,60,.34)",   g: "linear-gradient(#1b8fe6,#7fd4f2 60%,#f6e3b4)" },
-    tropic:  { id: 5369,  night: 0, tint: "rgba(0,45,40,.34)",   g: "linear-gradient(#0f8f6e,#48c9a9 60%,#d9f2c4)" },
-    shore:   { id: 1085,  night: 0, tint: "rgba(0,40,70,.32)",   g: "linear-gradient(#0f7fb8,#37b9d6 60%,#f2d9a6)" },
-    sunset:  { id: 44499, night: 0, tint: "rgba(60,15,30,.34)",  g: "linear-gradient(#5e2a84,#ff375f 55%,#ff9f0a)" },
-    club:    { id: 4344,  night: 1, tint: "rgba(10,0,30,.50)",   g: "linear-gradient(#0b0220,#3a0b5c 60%,#b3124f)" },
-    jump:    { id: 14105, night: 1, tint: "rgba(10,0,30,.42)",   g: "linear-gradient(#070114,#2b0a66 55%,#ff375f)" },
-    crowd:   { id: 48506, night: 1, tint: "rgba(8,0,24,.55)",    g: "linear-gradient(#05010f,#221052 60%,#7a1fa2)" },
-    dj:      { id: 4187,  night: 1, tint: "rgba(8,0,24,.55)",    g: "linear-gradient(#030012,#0e2a66 60%,#5e5ce6)" },
-    fire:    { id: 4157,  night: 1, tint: "rgba(5,0,20,.45)",    g: "linear-gradient(#020008,#1a0633 60%,#c2410c)" }
+    dawn:    { id: 1086,  night: 0, tint: "rgba(20,30,70,.30)",  g: "linear-gradient(#27306e,#c66a97 55%,#ffb88c)" },
+    lagoon:  { id: 51500, night: 0, tint: "rgba(0,40,70,.24)",   g: "linear-gradient(#0a84ff,#40c8e0 60%,#bff3ea)" },
+    road:    { id: 40030, night: 0, tint: "rgba(30,20,0,.30)",   g: "linear-gradient(#e8a04a,#f2c879 60%,#7fb6d9)" },
+    palms:   { id: 4645,  night: 0, tint: "rgba(0,35,60,.26)",   g: "linear-gradient(#1b8fe6,#7fd4f2 60%,#f6e3b4)" },
+    bowl:    { id: 43925, night: 0, tint: "rgba(30,15,0,.34)",   g: "linear-gradient(#f2b441,#f7d58a 60%,#e86f51)" },
+    coffee:  { id: 43941, night: 0, tint: "rgba(30,15,0,.36)",   g: "linear-gradient(#4a2c1a,#a8683a 60%,#f0c98f)" },
+    curves:  { id: 41537, night: 0, tint: "rgba(0,35,20,.30)",   g: "linear-gradient(#0f8f6e,#48c9a9 60%,#d9f2c4)" },
+    sunset:  { id: 37008, night: 0, tint: "rgba(60,15,30,.30)",  g: "linear-gradient(#5e2a84,#ff375f 55%,#ff9f0a)" },
+    club:    { id: 4344,  night: 1, tint: "rgba(10,0,30,.42)",   g: "linear-gradient(#0b0220,#3a0b5c 60%,#b3124f)" },
+    jump:    { id: 14105, night: 1, tint: "rgba(10,0,30,.34)",   g: "linear-gradient(#070114,#2b0a66 55%,#ff375f)" },
+    bar:     { id: 4043,  night: 1, tint: "rgba(15,5,0,.46)",    g: "linear-gradient(#1a0d05,#5a2f12 60%,#c98a3a)" },
+    mixer:   { id: 4173,  night: 1, tint: "rgba(8,0,24,.46)",    g: "linear-gradient(#05010f,#221052 60%,#7a1fa2)" },
+    campfire:{ id: 23495, night: 1, tint: "rgba(15,5,0,.44)",    g: "linear-gradient(#0a0502,#5a1f08 60%,#ff7a00)" },
+    dj:      { id: 4187,  night: 1, tint: "rgba(8,0,24,.46)",    g: "linear-gradient(#030012,#0e2a66 60%,#5e5ce6)" },
+    fire:    { id: 4157,  night: 1, tint: "rgba(5,0,20,.36)",    g: "linear-gradient(#020008,#1a0633 60%,#c2410c)" },
+    crowd:   { id: 48506, night: 1, tint: "rgba(8,0,24,.46)",    g: "linear-gradient(#05010f,#221052 60%,#7a1fa2)" }
   };
+  /* one-second real clips that flash over the page the first time you reach a section */
+  const MOMENTS = { plan: 40034, food: 49231, night: 24839, videos: 4151 };
   const url = (id, q) => `https://assets.mixkit.co/videos/${id}/${id}-${q}.mp4`;
   const layers = {};
   for (const k in SCENES) {
@@ -36,7 +43,7 @@
   }
   function load(k) {
     const o = layers[k]; if (!o || o.loaded || saveData) return; o.loaded = true;
-    const qs = small ? ["360"] : ["720", "360"];
+    const qs = small ? ["720", "360"] : ["1080", "720", "360"];
     qs.forEach(q => { const s = document.createElement("source"); s.src = url(SCENES[k].id, q); s.type = "video/mp4"; o.v.append(s); });
     o.v.load();
   }
@@ -66,14 +73,40 @@
     const r = best.getBoundingClientRect(), p = clamp((c - r.top) / Math.max(1, r.height), 0, 1);
     const o = layers[active];
     if (o && !reduce) {
-      o.v.style.transform = `scale(${(1.08 + p * 0.14).toFixed(3)}) translate3d(0, ${(-p * 3).toFixed(2)}%, 0)`;
-      o.v.style.filter = `brightness(${(1.05 - p * 0.18).toFixed(3)}) saturate(${(1.15 + p * 0.25).toFixed(3)})`;
+      o.v.style.transform = `scale(${(1.03 + p * 0.09).toFixed(3)}) translate3d(0, ${(-p * 3).toFixed(2)}%, 0)`;
+      o.v.style.filter = `brightness(${(1.04 - p * 0.12).toFixed(3)}) saturate(${(1.1 + p * 0.2).toFixed(3)})`;
     }
   }
   const req = () => { if (!raf) raf = requestAnimationFrame(update); };
   addEventListener("scroll", req, { passive: true }); addEventListener("resize", () => { order = []; req(); });
   document.addEventListener("visibilitychange", () => { const o = layers[active]; if (!o) return; if (document.hidden) o.v.pause(); else if (!reduce) { const p = o.v.play(); if (p && p.catch) p.catch(() => {}); } });
   update(); setTimeout(() => { order = []; update(); }, 1200);
+
+
+  /* ---- moments ---- */
+  const mom = {}, played = {};
+  function prepMoment(key) {
+    if (!MOMENTS[key] || mom[key] || reduce || saveData) return;
+    const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    (small ? ["720", "360"] : ["1080", "720", "360"]).forEach(q => { const so = document.createElement("source"); so.src = url(MOMENTS[key], q); so.type = "video/mp4"; v.append(so); });
+    v.load(); mom[key] = v;
+  }
+  function fireMoment(key) {
+    const v = mom[key]; if (!v || played[key] || v.readyState < 3) return;
+    played[key] = 1;
+    const box = document.createElement("div"); box.className = "moment"; box.append(v); document.body.append(box);
+    try { v.currentTime = 0; } catch (e) {}
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+    setTimeout(() => box.classList.add("out"), 1250);
+    setTimeout(() => { v.pause(); box.remove(); }, 1800);
+  }
+  const secs = [...document.querySelectorAll("main section[id]")];
+  const mio = new IntersectionObserver(es => es.forEach(e => {
+    const id = e.target.id, k = secs.indexOf(e.target);
+    if (e.isIntersecting) { fireMoment(id); for (let n = 1; n <= 3; n++) if (secs[k + n]) prepMoment(secs[k + n].id); prepMoment(id); }
+  }), { rootMargin: "-35% 0px -55% 0px" });
+  secs.forEach(x => mio.observe(x)); prepMoment("plan");
+  let mtry = setInterval(() => { secs.forEach(x => { const r = x.getBoundingClientRect(); if (r.top < innerHeight * 0.45 && r.bottom > innerHeight * 0.45) fireMoment(x.id); }); if (Object.keys(played).length >= Object.keys(MOMENTS).length) clearInterval(mtry); }, 700);
 
   /* confetti on the main button */
   function confettiBurst(x, y) {

@@ -337,3 +337,11 @@ details.alts ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}details.alts l
 .gl:nth-child(2){background:linear-gradient(160deg,#0f9d58,#0a6fd6)}.gl:nth-child(6){background:linear-gradient(160deg,#ff9500,#e0531f 55%,#0f9d58)}
 .gl small{opacity:1}
 @media (max-width:760px){.countdown div{min-width:68px;padding:10px 8px}.countdown div:nth-child(4){display:block}.countdown b{font-size:28px}.cdnote{font-size:12.5px}}
+
+/* v6 moments */
+.moment{position:fixed;inset:0;z-index:150;pointer-events:none;overflow:hidden;animation:mIn .55s cubic-bezier(.22,1,.36,1) both}
+.moment video{width:100%;height:100%;object-fit:cover;animation:mZoom 1.8s ease-out both}
+.moment.out{animation:mOut .55s cubic-bezier(.6,0,.8,.3) both}
+@keyframes mIn{from{clip-path:circle(0% at 50% 55%);opacity:.6}to{clip-path:circle(120% at 50% 55%);opacity:1}}
+@keyframes mOut{from{clip-path:circle(120% at 50% 55%);opacity:1}to{clip-path:circle(0% at 50% 45%);opacity:0}}
+@keyframes mZoom{from{transform:scale(1.18)}to{transform:scale(1)}}
