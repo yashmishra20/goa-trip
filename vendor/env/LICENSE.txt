@@ -1,1 +1,0 @@
-Environment light: "Warm Bar" HDRI by Poly Haven (CC0), https://polyhaven.com/a/warm_bar, downscaled to 512x256.

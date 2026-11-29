@@ -64,8 +64,12 @@ function fcard(k, target) {
 }
 
 /* ---------- map loading (day iframe / modal) ---------- */
+// the Google Maps iframe is heavy: only load it once the planner is close to the screen
+let dmNear = false, dmPending = null;
+function dayMapSrc(u) { if (dmNear) $("#daymap").src = u; else dmPending = u; }
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { dmNear = true; if (dmPending) $("#daymap").src = dmPending; o.disconnect(); } }, { rootMargin: "80% 0px" }).observe($("#daymap"));
 let curRoute = null;
-function showOnDayMap(q, title) { $("#daymap").src = gmEmbed(q); $("#maptitle").textContent = "📍 " + title; $("#maplink").href = gmSearch(q); if (window.innerWidth < 900) $(".mapcard").scrollIntoView({ behavior: "smooth", block: "center" }); }
+function showOnDayMap(q, title) { dayMapSrc(gmEmbed(q)); $("#maptitle").textContent = "📍 " + title; $("#maplink").href = gmSearch(q); if (window.innerWidth < 900) $(".mapcard").scrollIntoView({ behavior: "smooth", block: "center" }); }
 function openModal(q, title) {
   $("#modaltitle").textContent = title; $("#modalmap").src = gmEmbed(q);
   $("#modalft").innerHTML = `<div class="acts"><a class="g" href="${gmSearch(q)}" target="_blank" rel="noopener">Open in Google Maps ↗</a><a href="${dirLink([T.STAY, q])}" target="_blank" rel="noopener">🧭 Directions from stay</a></div>`;
@@ -79,7 +83,7 @@ document.addEventListener("click", e => {
   if (b.dataset.target === "day") showOnDayMap(q, t); else openModal(q, t);
 });
 $("#backroute").onclick = () => { if (curRoute) setRoute(curRoute); };
-function setRoute(fd) { curRoute = fd; $("#daymap").src = routeEmbed(fd.route); $("#maplink").href = dirLink(fd.route); $("#maptitle").textContent = `Today's route · ${fd.route.length} stops`; }
+function setRoute(fd) { curRoute = fd; dayMapSrc(routeEmbed(fd.route)); $("#maplink").href = dirLink(fd.route); $("#maptitle").textContent = `Today's route · ${fd.route.length} stops`; }
 
 /* ---------- day planner ---------- */
 let cur = 0;
@@ -223,7 +227,7 @@ function renderBudget() {
 function renderSheet() {
   $("#sheetedit").href = T.SHEET_URL;
   const load = () => { $("#sheetframe").src = `https://docs.google.com/spreadsheets/d/${T.SHEET_ID}/htmlview?widget=true&headers=false&t=` + Date.now(); };
-  load(); $("#sheetreload").onclick = load;
+  $("#sheetreload").onclick = load;   // sheet-live.js shows the live data; the raw Google view loads on demand
 }
 function renderVideos() { $("#yt").innerHTML = T.YT.map(id => `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="YouTube video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`).join(""); }
 function renderTips() {

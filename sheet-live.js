@@ -75,7 +75,7 @@
       <div class="stats sl-stats"><div class="stat"><b>${fmt(grand)}</b><span>Total without flights</span></div><div class="stat"><b>${fmt(grand / 3)}</b><span>Per person without flights</span></div>${data.flight ? `<div class="stat"><b>${fmt(data.flight)}</b><span>Flights (as in the sheet)</span></div>` : ""}</div>
       ${data.clubs.length ? `<h3>Nightlife list</h3><div class="sl-clubs">${data.clubs.map(c => `<div><b>${esc(c.loc)}</b><span>${c.places ? esc(c.places) : `<i class="mut">nothing yet</i>`}</span></div>`).join("")}</div>` : ""}`;
     // keep the Budget section's "sheet budget" table in sync too
-    const bt = document.querySelector("#budget .card:last-child tbody");
+    const bt = document.getElementById("sheetbud");
     if (bt && Object.keys(bud).length) {
       bt.innerHTML = Object.entries(bud).map(([k, xs]) => { const t = tot[k] ?? xs.reduce((a, x) => a + (x.v || 0), 0);
         return `<tr><td>${esc(k)}</td><td>${xs.map(x => `${esc(x.line)} ${x.v != null ? fmt(x.v) : "(blank)"}`).join(" · ")}</td><td>${fmt(t)}</td><td>${fmt(t / 3)}</td></tr>`; }).join("") +

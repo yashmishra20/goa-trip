@@ -11,7 +11,7 @@
   const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
   requestAnimationFrame(raf);
   // stop page scrolling while an overlay is open
-  const obs = new MutationObserver(() => { const lock = document.documentElement.style.overflow === "hidden" || document.querySelector(".modal:not([hidden]),.cheersreal:not([hidden])"); lock ? lenis.stop() : lenis.start(); });
+  const obs = new MutationObserver(() => { const lock = document.documentElement.style.overflow === "hidden" || document.querySelector(".modal:not([hidden]),.dsheet:not([hidden])"); lock ? lenis.stop() : lenis.start(); });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
   obs.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden"] });
 })();
