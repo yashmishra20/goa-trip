@@ -33,8 +33,15 @@ function initRenderer() {
   renderer.localClippingEnabled = true;
   scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(renderer);
-  env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
+  // swap in a real photographed environment (Poly Haven "Warm Bar", CC0) for true-to-life
+  // reflections on the glass, beer and coins; the studio room above is the instant fallback
+  import("./vendor/three/addons/RGBELoader.js").then(({ RGBELoader }) => new RGBELoader().load("vendor/env/warm_bar_512.hdr", hdr => {
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    const real = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
+    scene.environment = real; scene.environmentIntensity = 1.15; env = real;
+  }, undefined, () => pm.dispose())).catch(() => pm.dispose());
   camera = new THREE.PerspectiveCamera(32, 1, 0.01, 20);
   // lights: warm key, cool fill, coloured club rims
   const key = new THREE.DirectionalLight(0xfff1dc, 2.6); key.position.set(-0.6, 1.0, 0.9); scene.add(key);

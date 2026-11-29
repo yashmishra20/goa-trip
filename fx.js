@@ -157,6 +157,7 @@
   let cheers = null;
   function startCheers() {
     if (reduce) return;
+    if (window.GoaCheersReal && window.GoaCheersReal()) return;
     if (window.GoaCheers3D && window.GoaCheers3D()) return;
     if (busy) return; ensure(); busy = true;
     const gh = clamp(Math.min(H * 0.42, W * 0.5), 170, 360);

@@ -263,6 +263,7 @@ function renderVSearch() {
   const el = $("#ytq"); if (!el || !T.YTQ) return;
   el.innerHTML = T.YTQ.map(([l, q]) => `<a class="qlink yt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAI%253D">▶ ${l}</a>`).join("");
 }
+window.GoaOpenDay = i => { if (!T.D[i]) return; cur = i; try { localStorage.setItem("goa-day", cur); } catch (e) {} renderDay(); document.getElementById("plan").scrollIntoView(); };
 renderGlance(); renderSay(); renderVSearch();
 renderDay(); renderFinder(); renderMapFilters(); renderNight(); renderMaster(); renderStatus(); renderBudget(); renderSheet(); renderVideos(); renderTips();
 const mo = new IntersectionObserver(es => { if (es[0].isIntersecting) { drawLeaf(); mo.disconnect(); } }); mo.observe($("#leaf"));
