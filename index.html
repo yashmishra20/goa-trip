@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 <a class="skip" href="#start">Skip to the plan</a>
@@ -69,7 +69,7 @@
       <div class="b b-big"><small>The trip</small><b><span data-count="6">6</span> days</b><p>Siolim–Shivoli base, i20 from Mopa, all of North Goa within 45 minutes.</p></div>
       <div class="b b-sun"><small>Sunsets</small><b><span data-count="5">5</span> spots</b><p>A different sunset every evening.</p></div>
       <div class="b b-food"><small>Food spots</small><b><span data-count="45">45</span></b><p>Veg-friendly, 4–5 picks for every meal.</p></div>
-      <div class="b b-club"><small>Club nights</small><b>2</b><p>Sat 26 + Mon 28 · Vagator</p></div>
+      <div class="b b-club"><small>Party nights</small><b>2</b><p>Soro · Sat 26 &nbsp;|&nbsp; Thalassa · Mon 28</p></div>
       <div class="b b-bud"><small>Peak week</small><b>24–29</b><p>Prices shown with the Christmas-week markup.</p></div>
     </div>
     <div class="glance" id="glance"></div>
@@ -117,14 +117,14 @@
   </div>
 </section>
 
-<section class="interlude" data-tod="0.74"><div class="il-in"><p class="il-k">Golden hour</p><h2>Every evening<br><em>ends in gold.</em></h2><p class="il-s">Amber · Antares · Arambol · Thalassa.</p></div></section>
+<section class="interlude" data-tod="0.74"><div class="il-in"><p class="il-k">Golden hour</p><h2>Every evening<br><em>ends in gold.</em></h2><p class="il-s">KiKi · Purple Martini · Arambol · Thalassa.</p></div></section>
 
 <!-- ============ NIGHT ============ -->
 <section id="night" class="sec dark" data-tod="0.93">
   <div class="cheers" id="cheers" data-tod="0.95">
     <div class="ch-stage">
       <canvas aria-hidden="true"></canvas>
-      <div class="ch-copy"><p class="eyebrow neon">Sat 26 &amp; Mon 28 · Vagator</p><h2>Lights. Bass.<br><em>Cheers.</em></h2></div>
+      <div class="ch-copy"><p class="eyebrow neon">Soro · Sat 26 &nbsp;·&nbsp; Thalassa · Mon 28</p><h2>Lights. Bass.<br><em>Cheers.</em></h2></div>
       <p class="ch-hint" aria-hidden="true">keep scrolling ↓</p>
     </div>
   </div>
@@ -132,9 +132,9 @@
     <div class="sechead"><p class="eyebrow neon">Chapter five · nightlife &amp; bookings</p><h2>Booked, planned, <em>and Plan B.</em></h2><p>What’s confirmed, what’s planned, what to drop, and when to book everything.</p></div>
     <div class="grid2" id="confirmed"></div>
     <div class="plancallout">
-      <div><span class="pill party">Sat 26 · Weekend club</span> D-Dropp Hammerzz, Vagator</div>
+      <div><span class="pill party">Sat 26 · Club night</span> Purple Martini sunset → Gunpowder → Soro, Badem</div>
       <div><span class="pill late">Sun 27 · Late drinks</span> Boilermaker → Airbnb after-party</div>
-      <div><span class="pill party">Mon 28 · Weekday club</span> Thalassa ✅ → Raeeth</div>
+      <div><span class="pill party">Mon 28 · Party night</span> Thalassa ✅ sunset → dinner → close</div>
     </div>
     <h3>All clubs &amp; bars on our radar</h3>
     <div class="grid3" id="clubs"></div>
@@ -210,8 +210,9 @@
     <iframe id="sheetframe" class="sheetframe" loading="lazy" title="Our Google Sheet"></iframe>
     <div class="card"><h3>Flags from checking the sheet</h3><ul class="flags">
       <li>❌ <b>Goya</b> (Fri 25) and <b>Clara</b> (Sun 27) were sealed in the Dec 2025 crackdown and reported still shut in Nov 2026. Drop them.</li>
-      <li>⚠️ <b>Zorah</b>, <b>Noah</b>, <b>Dubki</b>: couldn't verify, so DM them on Instagram first.</li>
-      <li>✅ <b>Thalassa (Mon 28)</b> and <b>Leopard Valley (Thu 31, call on 15 Dec)</b> match the plan.</li>
+      <li>⚠️ <b>Zorah</b>, <b>Noah</b>, <b>Dubki</b>: couldn't find them online, so they're not in the plan. Ask for an Instagram handle if you want them added.</li>
+      <li>✅ <b>Thalassa (Mon 28)</b>, <b>Soro (Sat 26, call on 18 Dec)</b> and <b>Leopard Valley (Thu 31, call on 15 Dec)</b> match the plan.</li>
+      <li>📍 Sheet cafés placed by area: <b>KiKi</b> → Fri 25 sunset, <b>Artjuna</b>, <b>Purple Martini</b>, <b>Gunpowder</b> → Sat 26, <b>Baba au Rhum</b>, <b>Eva</b> → Mon 28, <b>Infantaria</b> → Tue 29 (on the way south).</li>
       <li>🕙 The sheet has a party on Thu 24, but you reach the stay ~22:45, so this site plans a late dinner + drinks instead.</li>
     </ul></div>
   </div>
@@ -244,16 +245,16 @@
   <a href="#tools"><b>Next</b></a><a href="#plan"><b>Plan</b></a><a href="#food"><b>Food</b></a><a href="#night"><b>Night</b></a><a href="#budget"><b>Money</b></a>
 </nav>
 
-<script src="data.js?v=20"></script>
-<script src="app.js?v=20"></script>
-<script src="tools.js?v=20"></script>
-<script src="sheet-live.js?v=20"></script>
-<script src="ui.js?v=20"></script>
-<script src="world.js?v=20"></script>
-<script src="cheers.js?v=20"></script>
-<script src="drive.js?v=20"></script>
+<script src="data.js?v=21"></script>
+<script src="app.js?v=21"></script>
+<script src="tools.js?v=21"></script>
+<script src="sheet-live.js?v=21"></script>
+<script src="ui.js?v=21"></script>
+<script src="world.js?v=21"></script>
+<script src="cheers.js?v=21"></script>
+<script src="drive.js?v=21"></script>
 <script src="vendor/lenis/lenis.min.js" defer></script>
-<script src="smooth.js?v=20" defer></script>
+<script src="smooth.js?v=21" defer></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>

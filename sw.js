@@ -1,6 +1,6 @@
 /* Goa '26 service worker: network-first for our files (always fresh), cache fallback offline.
    Other sites (Google, YouTube, Open-Meteo, fonts) are never cached here. */
-const V = "20";
+const V = "21";
 const C = "goa26-v" + V;
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "vendor/lenis/lenis.min.js", "media/mugs/meta.json"]
   .concat(["styles.css", "data.js", "app.js", "tools.js", "sheet-live.js", "ui.js", "world.js", "cheers.js", "drive.js", "smooth.js"].map(f => f + "?v=" + V));
