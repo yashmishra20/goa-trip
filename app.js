@@ -54,6 +54,7 @@ function fcard(k, target) {
    <div class="why">${esc(p.why)}</div>
    <div class="menu">🍴 <b>Menu highlights:</b> ${esc(p.menu)}</div>
    <div class="acts">
+    <button class="drv" data-drive="${p.lat},${p.lon}" data-title="${esc(p.name)}">🚗 Drive</button>
     <button class="g" data-map="${enc(fq(p))}" data-title="${esc(p.name)}" data-target="${target || "modal"}">🗺️ Show on map</button>
     <a href="${gmSearch(fq(p))}" target="_blank" rel="noopener">📸 Photos &amp; menu</a>
     <a href="${dirLink([T.STAY, fq(p)])}" target="_blank" rel="noopener">🧭 Directions</a>
@@ -83,6 +84,7 @@ function setRoute(fd) { curRoute = fd; $("#daymap").src = routeEmbed(fd.route); 
 /* ---------- day planner ---------- */
 let cur = 0;
 try { const s = +localStorage.getItem("goa-day"); if (T.D[s]) cur = s; } catch (e) {}
+{ const now = new Date(), ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 6e4); if (ist.getFullYear() === 2026 && ist.getMonth() === 11) { const di = T.D.findIndex(d => +d.d === ist.getDate()); if (di >= 0) cur = di; } }
 const dayType = d => d.type === "party" ? ["party", "🎧 Club night"] : d.type === "late" ? ["late", "🍸 Late drinking night"] : ["chill", "🌊 Chill day"];
 function dayTabs() {
   $("#daytabs").innerHTML = T.D.map((d, i) => { const [c, l] = dayType(d); const col = c === "party" ? "#c2185b" : c === "late" ? "#6a3fb5" : "#0f8f9b";
@@ -103,7 +105,7 @@ function renderDay() {
     return `<li class="ti ${it.k || ""}"><div class="tm">${it.t}${it.nx ? "<small>next day</small>" : ""}</div><span class="nb">${j + 1}</span>
      <div class="bx"><h4>${it.h}${it.b ? `<span class="book">BOOK</span>` : ""}</h4><p>${it.x}</p>
      <div class="meta"><span class="pill">📍 ${esc(pl.n || "")}</span><span class="pill">${dist}</span>${it.c ? `<span class="pill cost">💸 ${fmt(it.c[0])}–${fmt(it.c[1])} for 3 · ${esc(it.cs)}</span>` : ""}</div>
-     ${alt}<div class="acts"><button class="g" data-map="${enc(ppq(pl.n || T.STAY))}" data-title="${esc(pl.n || "Stay")}" data-target="day">🗺️ Show on map</button><a href="${gmSearch(ppq(pl.n || T.STAY))}" target="_blank" rel="noopener">Google Maps ↗</a></div></div></li>`;
+     ${alt}<div class="acts">${pl.lat && pl.km ? `<button class="drv" data-drive="${pl.lat},${pl.lon}" data-title="${esc(pl.n)}">🚗 Drive</button>` : ""}<button class="g" data-map="${enc(ppq(pl.n || T.STAY))}" data-title="${esc(pl.n || "Stay")}" data-target="day">🗺️ Show on map</button><a href="${gmSearch(ppq(pl.n || T.STAY))}" target="_blank" rel="noopener">Google Maps ↗</a></div></div></li>`;
   }).join("");
   if (fd) setRoute(fd);
   let h = "";

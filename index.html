@@ -8,13 +8,21 @@
 <meta property="og:title" content="Goa '26 · North Goa Trip Planner">
 <meta property="og:description" content="Itinerary, food, clubs, sunsets, maps & budget for 24–29 Dec 2026">
 <meta name="theme-color" content="#0a84ff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Goa '26">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌴</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
+<a class="skip" href="#start">Skip to the plan</a>
+<noscript><p class="nojs">This trip site needs JavaScript for the planner and maps. Our Google Sheet: <a href="https://docs.google.com/spreadsheets/d/18HzhTdFQGjAJNkT2m-pmJD6PdZUPk8y1Iw5VrnwP7gM/edit">open the sheet</a>.</p></noscript>
 <div id="stage" aria-hidden="true"></div>
 <div class="vignette" aria-hidden="true"></div>
 <div class="progress" id="progress"></div>
@@ -35,6 +43,7 @@
       <span class="hchip late">Late drinks · Sun 27</span>
     </div>
   </div>
+  <button class="install" id="install" hidden>Add to home screen</button>
   <a class="scrollcue" href="#start" aria-label="Scroll"><span></span></a>
 </header>
 
@@ -43,7 +52,6 @@
     <a href="#start">Start</a><a href="#plan">Plan</a><a href="#food">Food</a><a href="#map">Map</a><a href="#night">Nightlife</a><a href="#say">Reviews</a><a href="#master">Guide</a><a href="#budget">Budget</a><a href="#sheet">Sheet</a><a href="#videos">Videos</a></div></div>
 </nav>
 
-<noscript><p style="background:#fff;color:#000;padding:20px;text-align:center">This trip planner needs JavaScript. Please turn it on in your browser settings.</p></noscript>
 <main>
 <!-- ============ START HERE ============ -->
 <section id="start" data-scene="lagoon" class="sec">
@@ -111,7 +119,7 @@
 <!-- ============ NIGHT ============ -->
 <section id="night" data-scene="club" class="sec alt">
   <div class="wrap">
-    <div class="sechead"><h2>Nightlife &amp; bookings</h2><p>What's confirmed, what's planned, what to drop, and when to book everything.</p></div>
+    <div class="sechead"><h2>Nightlife &amp; bookings</h2><p>What's confirmed, what's planned, what to drop, and when to book everything.</p><button class="cheersbtn" type="button" data-cheers>🍻 Cheers again</button></div>
     <div class="grid2" id="confirmed"></div>
     <div class="plancallout">
       <div><span class="pill party">Sat 26 · Weekend club</span> D-Dropp Hammerzz, Vagator</div>
@@ -229,8 +237,11 @@
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="data.js?v=7"></script>
-<script src="app.js?v=7"></script>
-<script src="scene.js?v=7"></script>
+<script src="data.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<script src="scene.js?v=8"></script>
+<script src="fx.js?v=8"></script>
+<script src="drive.js?v=8"></script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>
