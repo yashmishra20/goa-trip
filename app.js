@@ -147,7 +147,12 @@ function drawLeaf() {
   if (!window.L) { $("#leaf").innerHTML = `<div class="card" style="margin:16px">Map couldn't load. Check your connection.</div>`; return; }
   if (!lmap) {
     lmap = L.map("leaf", { scrollWheelZoom: false }).setView([15.62, 73.76], 11);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(lmap);
+    const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+    const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: 'Imagery &copy; Esri' });
+    const topo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap' });
+    street.addTo(lmap);
+    L.control.layers({ "🗺️ Street": street, "🛰️ Satellite": sat, "⛰️ Terrain": topo }, null, { position: "topright" }).addTo(lmap);
+    let tileErr = 0; street.on("tileerror", () => { if (++tileErr === 6 && !lmap.hasLayer(sat)) { lmap.removeLayer(street); sat.addTo(lmap); } });
     lmap.on("click", () => lmap.scrollWheelZoom.enable());
   }
   if (layer) layer.remove(); layer = L.layerGroup().addTo(lmap);
@@ -231,10 +236,31 @@ function renderTips() {
 
 /* ---------- nav highlight ---------- */
 const links = [...document.querySelectorAll(".navin a")];
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -50% 0px" });
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + ({status:"master",tips:"master"}[e.target.id] || e.target.id))); }), { rootMargin: "-45% 0px -50% 0px" });
 document.querySelectorAll("main .sec").forEach(s => io.observe(s));
 
 /* ---------- boot ---------- */
+function renderGlance() {
+  const el = $("#glance"); if (!el) return;
+  el.innerHTML = T.D.map((d, i) => { const [c, l] = dayType(d);
+    return `<button class="gl ${c}" data-i="${i}"><span class="gld">${d.lab}</span><b>${d.title || l}</b><small>${l}${d.sunset ? " · 🌅 " + d.sunset : ""}</small></button>`; }).join("");
+  el.querySelectorAll(".gl").forEach(b => b.onclick = () => { cur = +b.dataset.i; try { localStorage.setItem("goa-day", cur); } catch (e) {} renderDay(); document.getElementById("plan").scrollIntoView(); });
+}
+let sayF = "all";
+function renderSay() {
+  const el = $("#saylist"); if (!el || !T.SAY) return;
+  const tabs = [["all", "All"], ["+", "👍 Loved"], ["-", "👎 Warnings"], ["i", "💡 Tips"]];
+  $("#sayf").innerHTML = tabs.map(t => `<button data-v="${t[0]}" class="${sayF === t[0] ? "on" : ""}">${t[1]}</button>`).join("");
+  $("#sayf").querySelectorAll("button").forEach(b => b.onclick = () => { sayF = b.dataset.v; renderSay(); });
+  el.innerHTML = T.SAY.filter(s => sayF === "all" || s.tone === sayF).map(s => `<figure class="say t${s.tone === "+" ? "p" : s.tone === "-" ? "n" : "i"}"><blockquote>“${s.q}”</blockquote><figcaption><b>${s.place}</b><a href="${s.url}" target="_blank" rel="noopener">${s.src} ↗</a></figcaption></figure>`).join("");
+  const rq = ["vegetarian North Goa", "Siolim cafe", "Assagao cafe", "Vagator club December", "Thalassa Siolim", "Morjim Ashwem beach", "Goa New Year crowd", "Goa beer beach fine"];
+  $("#reddit").innerHTML = rq.map(q => `<a class="qlink" target="_blank" rel="noopener" href="https://www.reddit.com/r/Goa/search/?q=${encodeURIComponent(q)}&sort=new">r/Goa · ${q} ↗</a>`).join("");
+}
+function renderVSearch() {
+  const el = $("#ytq"); if (!el || !T.YTQ) return;
+  el.innerHTML = T.YTQ.map(([l, q]) => `<a class="qlink yt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAI%253D">▶ ${l}</a>`).join("");
+}
+renderGlance(); renderSay(); renderVSearch();
 renderDay(); renderFinder(); renderMapFilters(); renderNight(); renderMaster(); renderStatus(); renderBudget(); renderSheet(); renderVideos(); renderTips();
 const mo = new IntersectionObserver(es => { if (es[0].isIntersecting) { drawLeaf(); mo.disconnect(); } }); mo.observe($("#leaf"));
 })();
