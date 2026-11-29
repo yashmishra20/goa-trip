@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goa '26 · North Goa Trip Planner · 24–29 Dec</title>
+<meta name="description" content="Our North Goa trip: day-by-day itinerary, food for every meal, clubs, sunsets, maps and budget. 24–29 Dec 2026.">
+<meta property="og:title" content="Goa '26 · North Goa Trip Planner">
+<meta property="og:description" content="Itinerary, food, clubs, sunsets, maps & budget for 24–29 Dec 2026">
+<meta name="theme-color" content="#0b5f66">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌴</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero" id="top">
+  <div class="hero-bg"></div>
+  <div class="wrap hero-in">
+    <div class="eyebrow">🌴 Goa '26 · 3 boys · North Goa chapter</div>
+    <h1>Sun, sunsets &amp; <em>two loud nights</em>.</h1>
+    <p class="lede">24–29 December 2026 · Base: Siolim–Shivoli Airbnb · i20 from Mopa · Vegetarian (eggs OK)</p>
+    <div class="countdown" id="countdown"></div>
+    <div class="hero-chips">
+      <span class="hchip hconf">✅ Thalassa Siolim · Mon 28</span>
+      <span class="hchip hconf">✅ Leopard Valley · Thu 31 (South)</span>
+      <span class="hchip party">🎧 Club nights: Sat 26 &amp; Mon 28</span>
+      <span class="hchip late">🍸 Late drinks: Sun 27</span>
+    </div>
+    <div class="hero-cta">
+      <a class="btn primary" href="#plan">Open the day planner →</a>
+      <a class="btn ghost" href="#food">Find food</a>
+    </div>
+  </div>
+</header>
+
+<nav class="topnav" id="topnav">
+  <div class="wrap navin">
+    <a href="#plan">🗓️ Plan</a><a href="#food">🍽️ Food</a><a href="#map">🗺️ Map</a><a href="#night">🍻 Nightlife</a><a href="#master">★ Master list</a><a href="#status">✅ Open/closed</a><a href="#budget">💸 Budget</a><a href="#sheet">📊 Our sheet</a><a href="#videos">🎥 Videos</a><a href="#tips">💡 Tips</a>
+  </div>
+</nav>
+
+<main>
+<!-- ============ PLAN ============ -->
+<section id="plan" class="sec">
+  <div class="wrap">
+    <div class="sechead"><h2>Day planner</h2><p>Pick a day. Timeline, sunset, live Google Maps route, and 4–5 food options for every meal near where you'll be.</p></div>
+    <div class="daytabs" id="daytabs"></div>
+    <div id="dayhead"></div>
+    <div class="plangrid">
+      <div><ol class="timeline" id="timeline"></ol></div>
+      <aside class="mapcard sticky">
+        <div class="maphdr"><b id="maptitle">Today's route</b><a class="mini" id="maplink" target="_blank" rel="noopener">Open in Google Maps ↗</a></div>
+        <iframe id="daymap" class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Google Maps"></iframe>
+        <div class="maphint">Tap any 📍 or “Show on map” to load it here. <button class="linkbtn" id="backroute">Back to route</button></div>
+      </aside>
+    </div>
+    <div id="daymeals"></div>
+  </div>
+</section>
+
+<!-- ============ FOOD ============ -->
+<section id="food" class="sec alt">
+  <div class="wrap">
+    <div class="sechead"><h2>Food finder</h2><p>Every café &amp; restaurant we researched: veg-friendly, budget to treat, nearest to the stay first.</p></div>
+    <div class="finder">
+      <input id="fq" type="search" placeholder="Search: paratha, thali, Vagator, sunset, pizza, falafel…">
+      <div class="filters" id="ffilters"></div>
+    </div>
+    <div class="count" id="fcount"></div>
+    <div class="grid3" id="flist"></div>
+  </div>
+</section>
+
+<!-- ============ MAP ============ -->
+<section id="map" class="sec">
+  <div class="wrap">
+    <div class="sechead"><h2>Trip map</h2><p>Everything on one map. Tap a pin for details and a one-tap Google Maps link. Pin positions are approximate; Google Maps opens the exact place.</p></div>
+    <div class="filters" id="mapfilters"></div>
+    <div id="leaf" class="leaf"></div>
+  </div>
+</section>
+
+<!-- ============ NIGHT ============ -->
+<section id="night" class="sec alt">
+  <div class="wrap">
+    <div class="sechead"><h2>Nightlife &amp; bookings</h2><p>What's confirmed, what's planned, what to drop, and when to book everything.</p></div>
+    <div class="grid2" id="confirmed"></div>
+    <div class="plancallout">
+      <div><span class="pill party">Sat 26 · Weekend club</span> D-Dropp Hammerzz, Vagator</div>
+      <div><span class="pill late">Sun 27 · Late drinks</span> Boilermaker → Airbnb after-party</div>
+      <div><span class="pill party">Mon 28 · Weekday club</span> Thalassa ✅ → Raeeth</div>
+    </div>
+    <h3>All clubs &amp; bars on our radar</h3>
+    <div class="grid3" id="clubs"></div>
+    <h3>Booking calendar</h3>
+    <div class="tablewrap"><table class="tbl"><thead><tr><th>Book by</th><th>What</th><th>How</th><th>Plan B</th></tr></thead><tbody id="booktbl"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ MASTER ============ -->
+<section id="master" class="sec">
+  <div class="wrap">
+    <div class="sechead"><h2>Master list</h2><p>Ranked for 3 vegetarian guys in Christmas week, with booking needs and realistic peak prices. In the order you'll move through the trip.</p></div>
+    <div class="filters" id="mfilters"></div>
+    <div id="mlist"></div>
+  </div>
+</section>
+
+<!-- ============ STATUS ============ -->
+<section id="status" class="sec alt">
+  <div class="wrap">
+    <div class="sechead"><h2>Open / closed check</h2><p>Checked 29 Nov 2026 against the latest listings, news and reviews. Goa has been sealing and reopening clubs since the Dec 2025 fire, so WhatsApp everyone on 22–23 Dec.</p></div>
+    <div class="tablewrap"><table class="tbl"><thead><tr><th>Place</th><th>Status</th><th>What we found</th></tr></thead><tbody id="statustbl"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ BUDGET ============ -->
+<section id="budget" class="sec">
+  <div class="wrap">
+    <div class="sechead"><h2>Budget</h2><p>Our sheet's budget vs what this plan actually costs in peak week.</p></div>
+    <div class="stats" id="bstats"></div>
+    <div class="grid2">
+      <div class="card"><h3>Per day: this plan (for 3)</h3><div id="bbars"></div></div>
+      <div class="card"><h3>Food: our meal options vs sheet (₹3,500/day)</h3><div class="tablewrap"><table class="tbl" id="foodbud"></table></div></div>
+    </div>
+    <div class="card"><h3>Our sheet's budget (group of 3)</h3><div class="tablewrap"><table class="tbl">
+      <thead><tr><th>Bucket</th><th>Lines</th><th>Total</th><th>Per person</th></tr></thead><tbody>
+      <tr><td>Drinks / clubs / party</td><td>Hard drinks from Gurgaon ₹4,000 · clubs stag/food/beer ₹25,000 · misc ₹3,600 · sutta ₹3,000</td><td>₹35,600</td><td>₹11,867</td></tr>
+      <tr><td>Stay</td><td>North ₹18,265 · Panjim ₹21,500</td><td>₹39,765</td><td>₹13,255</td></tr>
+      <tr><td>Transport</td><td>Car ₹16,200 · cab ₹5,000 · petrol ₹4,500</td><td>₹25,700</td><td>₹8,567</td></tr>
+      <tr><td>Food / places</td><td>Food ₹31,500 · beach sports ₹9,000 · tourist places ₹5,000</td><td>₹45,500</td><td>₹15,167</td></tr>
+      <tr class="tot"><td>Total (excl. flights ₹14,000)</td><td></td><td>₹1,46,565</td><td>₹48,855</td></tr></tbody></table></div>
+      <p class="warn">⚠️ The sheet's club line (₹25,000 for 3) is low for peak week. The two planned club nights alone come to ~₹13,500–24,500 for 3, before Leopard Valley on NYE.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SHEET ============ -->
+<section id="sheet" class="sec alt">
+  <div class="wrap">
+    <div class="sechead"><h2>Our Google Sheet (live)</h2><p>This is the actual sheet, live. Edit it in Google Sheets and refresh this page to see changes.</p></div>
+    <div class="sheetbar"><a class="btn primary" id="sheetedit" target="_blank" rel="noopener">✏️ Open &amp; edit in Google Sheets</a><button class="btn ghost" id="sheetreload">↻ Refresh</button></div>
+    <iframe id="sheetframe" class="sheetframe" loading="lazy" title="Our Google Sheet"></iframe>
+    <div class="card"><h3>Flags from checking the sheet</h3><ul class="flags">
+      <li>❌ <b>Goya</b> (Fri 25) and <b>Clara</b> (Sun 27) were sealed in the Dec 2025 crackdown and reported still shut in Nov 2026. Drop them.</li>
+      <li>⚠️ <b>Zorah</b>, <b>Noah</b>, <b>Dubki</b>: couldn't verify, so DM them on Instagram first.</li>
+      <li>✅ <b>Thalassa (Mon 28)</b> and <b>Leopard Valley (Thu 31, call on 15 Dec)</b> match the plan.</li>
+      <li>🕙 The sheet has a party on Thu 24, but you reach Siolim ~22:45, so this site plans a late dinner + drinks instead.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- ============ VIDEOS ============ -->
+<section id="videos" class="sec">
+  <div class="wrap">
+    <div class="sechead"><h2>The videos we're using</h2><p>The North Goa café &amp; food videos we picked. Watch them right here.</p></div>
+    <div class="grid2" id="yt"></div>
+  </div>
+</section>
+
+<!-- ============ TIPS ============ -->
+<section id="tips" class="sec alt">
+  <div class="wrap">
+    <div class="sechead"><h2>Rules of thumb</h2><p>Traffic, beer, cabs and the stuff that saves the trip.</p></div>
+    <div class="grid2" id="tiplist"></div>
+    <p class="foot">Researched 29 Nov 2026 from District, EazyDiner, Zomato/Swiggy listings, Time Out, The Nod, Restaurant Guru, HappyCow, Wanderlog and Goa news. Prices marked “listed” come from those listings; “≈ for 3” are peak-week estimates. Reconfirm hours on 22–23 Dec.</p>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="modalbox">
+    <div class="modalhd"><b id="modaltitle"></b><button class="x" id="modalx" aria-label="Close">✕</button></div>
+    <iframe id="modalmap" class="gmap tall" title="Google Maps"></iframe>
+    <div class="modalft" id="modalft"></div>
+  </div>
+</div>
+
+<nav class="bottomnav">
+  <a href="#plan">🗓️<span>Plan</span></a><a href="#food">🍽️<span>Food</span></a><a href="#map">🗺️<span>Map</span></a><a href="#night">🍻<span>Night</span></a><a href="#sheet">📊<span>Sheet</span></a>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
