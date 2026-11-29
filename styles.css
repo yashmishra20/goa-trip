@@ -376,3 +376,5 @@ html.clink .sec>.wrap{animation:clink .42s cubic-bezier(.36,.07,.19,.97)}
 .dshare{display:flex;gap:8px;margin-top:12px}
 .dshare button{flex:1;border:0;background:rgba(118,118,128,.12);font:600 14.5px var(--font);padding:13px;border-radius:14px;cursor:pointer;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.dpanel{transition:none}}
+
+.fx3d{position:fixed;inset:0;z-index:139;pointer-events:none;opacity:0;transition:opacity .25s}

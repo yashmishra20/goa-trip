@@ -149,7 +149,7 @@
       b.addEventListener("pointerleave", () => b.style.transform = "");
     });
   }
-  document.querySelectorAll("[data-confetti]").forEach(b => b.addEventListener("click", e => confettiBurst(e.clientX, e.clientY)));
+  document.querySelectorAll("[data-confetti]").forEach(b => b.addEventListener("click", e => { if (!(window.GoaConfetti3D && window.GoaConfetti3D(e.clientX, e.clientY))) confettiBurst(e.clientX, e.clientY); }));
 
   // animated counters
   const cio = new IntersectionObserver(es => es.forEach(e => {

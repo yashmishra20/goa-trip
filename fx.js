@@ -156,13 +156,18 @@
   /* ---------- cheers timeline ---------- */
   let cheers = null;
   function startCheers() {
-    if (reduce || busy) return; ensure(); busy = true;
+    if (reduce) return;
+    if (window.GoaCheers3D && window.GoaCheers3D()) return;
+    if (busy) return; ensure(); busy = true;
     const gh = clamp(Math.min(H * 0.42, W * 0.5), 170, 360);
     const mk = (side, seed) => ({ side, seed, g: { h: gh, wt: gh * 0.52, wb: gh * 0.38, fill: 0.8, seed }, slosh: 0, sv: 0 });
     cheers = { t0: performance.now(), L: mk(-1, 1.3), R: mk(1, 7.7), hit: false, sleeves: [["#3d5a80", "#22344d", true], ["#f4efe6", "#cfc6b6", false]] };
     loop();
   }
   window.GoaCheers = startCheers;
+  window.GoaCheers2D = () => { const f = window.GoaCheers3D; window.GoaCheers3D = null; startCheers(); window.GoaCheers3D = f; };
+  // wet splats from the 3D droplets that hit the "screen"
+  window.GoaSplat = (x, y, r, foam) => { ensure(); splats.push({ x, y, r: r * 0.6, vy: 0, delay: 0, l: rnd(1.8, 2.8), trail: [], foam }); if (!raf) loop(); };
 
   function emitSplash(x, y, dir) {
     for (let i = 0; i < 70; i++) {
@@ -281,7 +286,7 @@
   /* ---------- triggers ---------- */
   const once = {};
   const io = new IntersectionObserver(es => es.forEach(e => {
-    if (!e.isIntersecting) return; const id = e.target.id;
+    if (!e.isIntersecting || window.__noAuto) return; const id = e.target.id;
     if (once[id]) return; once[id] = 1;
     if (id === "night") setTimeout(startCheers, 250);
     if (id === "videos") fireworks(5);
