@@ -1,9 +1,9 @@
 /* Goa '26 service worker: network-first for our files (always fresh), cache fallback offline.
    Other sites (Google, YouTube, Open-Meteo, fonts) are never cached here. */
-const V = "21";
+const V = "22";
 const C = "goa26-v" + V;
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "vendor/lenis/lenis.min.js", "media/mugs/meta.json"]
-  .concat(["styles.css", "data.js", "app.js", "tools.js", "sheet-live.js", "ui.js", "world.js", "cheers.js", "drive.js", "smooth.js"].map(f => f + "?v=" + V));
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "vendor/fonts/instrument-serif-latin-400-normal.woff2", "vendor/fonts/instrument-serif-latin-400-italic.woff2", "vendor/fonts/bricolage-grotesque-latin-wght-normal.woff2", "media/mugs/meta.json"]
+  .concat(["styles.css", "data.js", "app.js", "tools.js", "sheet-live.js", "ui.js", "world.js", "cheers.js", "drive.js"].map(f => f + "?v=" + V));
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

@@ -59,7 +59,7 @@
   cv.id = "world"; cv.setAttribute("aria-hidden", "true");
   document.body.prepend(cv);
   const gl = /[?&]nogl/.test(location.search) ? null : cv.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "low-power", preserveDrawingBuffer: false });
-  if (!gl) { root.classList.add("no-gl"); const f = () => { tod = lerp(tod, todTarget, 0.1); paint(tod); requestAnimationFrame(f); }; f(); return; }
+  if (!gl) { window.GoaReady && window.GoaReady("world"); root.classList.add("no-gl"); const f = () => { tod = lerp(tod, todTarget, 0.1); paint(tod); requestAnimationFrame(f); }; f(); return; }
 
   const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FS = `precision highp float;
@@ -155,7 +155,7 @@ void main(){
   function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
   let prog;
   try { prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); }
-  catch (e) { console.warn("world shader", e); cv.remove(); root.classList.add("no-gl"); const f = () => { tod = lerp(tod, todTarget, 0.1); paint(tod); requestAnimationFrame(f); }; f(); return; }
+  catch (e) { console.warn("world shader", e); window.GoaReady && window.GoaReady("world"); cv.remove(); root.classList.add("no-gl"); const f = () => { tod = lerp(tod, todTarget, 0.1); paint(tod); requestAnimationFrame(f); }; f(); return; }
   gl.useProgram(prog);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -163,41 +163,61 @@ void main(){
   const U = n => gl.getUniformLocation(prog, n);
   const uR = U("R"), uT = U("T"), uD = U("D"), uS = U("S");
 
-  // resolution: the sky is soft, so render it small and let CSS scale it up
-  let scale = small ? 0.42 : 0.55;
+  // Resolution: a fixed pixel budget, not a fraction of the screen. A wide laptop screen
+  // would otherwise render 3-4x the pixels of a phone. The sky and sea are soft, and CSS
+  // scales the canvas up smoothly. Resizing clears a WebGL canvas, so it only happens on a
+  // real window resize (debounced) or one quality step-down, and we redraw in the same frame.
+  let budget = small ? 90000 : 150000;
   function size() {
-    const w = Math.max(2, Math.round(innerWidth * scale)), h = Math.max(2, Math.round(innerHeight * scale));
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+    const iw = innerWidth, ih = innerHeight, k = Math.min(0.5, Math.sqrt(budget / (iw * ih)));
+    const w = Math.max(2, Math.round(iw * k)), h = Math.max(2, Math.round(ih * k));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); return true; }
+    return false;
   }
-  size(); addEventListener("resize", size);
+  size();
+  let rzT = 0; addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(() => { if (size()) draw(performance.now()); }, 150); });
 
-  // adaptive quality: if frames are slow, drop the resolution further
-  let last = 0, acc = 0, frames = 0, visible = true, t0 = performance.now();
-  const minDt = small ? 1000 / 30 : 1000 / 50;
-  document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) requestAnimationFrame(loop); });
-  // when a content panel covers the whole viewport the sea is hidden: drop to a trickle
+  // page height is read on resize only (reading it every frame can force a layout mid-scroll)
+  let docH = 1; const readH = () => { docH = Math.max(1, document.documentElement.scrollHeight - innerHeight); };
+  readH(); addEventListener("load", readH); new ResizeObserver(readH).observe(document.body);
+
+  // When a content panel covers the whole screen the sea can't be seen: render at a trickle.
+  // Panels near the viewport are tracked with an IntersectionObserver; their rects are read in
+  // the frame callback, before anything writes to the DOM, so it costs no extra layout.
+  const near = new Set();
+  const pio = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? near.add(e.target) : near.delete(e.target)));
+  const watchPanels = () => document.querySelectorAll(".sec>.wrap").forEach(el => pio.observe(el));
+  watchPanels(); setTimeout(watchPanels, 1500);
   let covered = false, lastCheck = 0;
-  const inPanel = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest(".sec>.wrap,.modal,.dsheet")); };
   function checkCover(now) {
-    if (now - lastCheck < 250) return; lastCheck = now;
-    const w = innerWidth, h = innerHeight;
-    covered = inPanel(6, h * .3) && inPanel(w - 6, h * .3) && inPanel(6, h * .8) && inPanel(w - 6, h * .8) && inPanel(w / 2, h / 2);
+    if (now - lastCheck < 300) return; lastCheck = now;
+    const w = innerWidth, h = innerHeight; covered = false;
+    for (const el of near) { const r = el.getBoundingClientRect(); if (r.top <= 0 && r.bottom >= h && r.left <= 8 && r.right >= w - 8) { covered = true; break; } }
   }
+
+  let minDt = 1000 / 30;            // the sea moves slowly: 30 fps looks the same and halves the GPU work
+  let last = 0, visible = true, first = true, t0 = performance.now();
+  let probeN = 0, probeT = 0, stepped = false;
+  function draw(now) {
+    const t = reduce ? 4 : (now - t0) / 1000;
+    gl.uniform2f(uR, cv.width, cv.height); gl.uniform1f(uT, t); gl.uniform1f(uD, tod);
+    gl.uniform1f(uS, clamp(scrollY / docH, 0, 1));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) { last = 0; requestAnimationFrame(loop); } });
   function loop(now) {
     if (!visible) return;
     requestAnimationFrame(loop);
     checkCover(now);
-    if (now - last < (covered ? 250 : minDt)) return;
-    const dt = now - last; last = now;
+    if (now - last < (covered ? 400 : minDt)) return;
+    const dt = last ? now - last : minDt; last = now;
+    if (first) { measure(); onScroll(); tod = todTarget; }   // start on the right colours: no shift at load
     tod = lerp(tod, todTarget, reduce ? 1 : 0.08);
     paint(tod);
-    const t = reduce ? 4 : (now - t0) / 1000;
-    gl.uniform2f(uR, cv.width, cv.height); gl.uniform1f(uT, t); gl.uniform1f(uD, tod);
-    gl.uniform1f(uS, clamp(scrollY / (document.body.scrollHeight || 1), 0, 1));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // measure: average frame interval over 40 frames
-    if (dt < 200 && !covered) { acc += dt; frames++; }
-    if (frames === 40) { const avg = acc / frames; if (avg > minDt * 1.6 && scale > 0.26) { scale -= 0.08; size(); } acc = 0; frames = 0; }
+    draw(now);
+    if (first) { first = false; requestAnimationFrame(() => { cv.classList.add("on"); window.GoaReady && window.GoaReady("world"); }); }  // fade in after a real frame: never a black flash
+    // one-time quality check over ~2 s of visible frames: a slow GPU gets fewer pixels and 24 fps
+    if (!stepped && !covered && dt < 250) { probeN++; probeT += dt; if (probeN === 60) { stepped = true; if (probeT / probeN > minDt * 1.5) { budget = Math.round(budget * 0.55); minDt = 1000 / 24; if (size()) draw(now); } } }
   }
   requestAnimationFrame(loop);
 })();
