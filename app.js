@@ -234,9 +234,9 @@ function renderTips() {
   const extra = [
     "🚗 <b>Your base is a cheat code.</b> Siolim sits between the quiet Pernem beaches (Morjim, Ashwem, Mandrem) and the Vagator club belt. Skip Calangute/Baga: 60–75 min each way in this week.",
     "🍺 <b>Beer at the beach:</b> buy from a licensed shack and drink on its loungers. Drinking on open sand can get you a ₹2,000/person fine, and glass bottles are banned.",
-    "🌅 <b>Sunset ~18:10.</b> Be seated by 17:15 at KiKi (25), Purple Martini (26), Arambol (27), Thalassa (28).",
+    "🌅 <b>Sunset ~18:10.</b> Be seated by 17:15 at KiKi (25, walk-in ₹2,000 pp) and Thalassa (28); reach Eva by 16:45 (26), Arambol by 17:30 (27).",
     "🎟️ <b>Party nights:</b> Soro (Sat 26) and Thalassa (Mon 28) are both ~5 min from home. Call Soro on 18 Dec about cover and a table for 3 guys.",
-    "🚖 <b>No cab?</b> Every club night has a walkable Siolim fallback: Boilermaker and Barback are ~1 km from home.",
+    "🚖 <b>No cab?</b> Every night has a Siolim fallback ~1 km from home: Navtara for a pure-veg dinner, Boilermaker for drinks.",
     "📱 <b>22–23 Dec:</b> WhatsApp every booking to reconfirm. Peak-week no-show tables go fast."];
   $("#tiplist").innerHTML = T.TIPS.map(t => `<div class="tip">💡 ${esc(t)}</div>`).join("") + extra.map(t => `<div class="tip">${t}</div>`).join("");
 }

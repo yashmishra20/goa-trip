@@ -164,10 +164,11 @@ html:not(.boot) .mega .w{animation:rise 1.1s var(--ease) both}html:not(.boot) .m
 .tk-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .tk-h h3{margin:0;font:400 32px/1 var(--serif)}
 .tk-src{font:600 12px var(--sans);color:var(--mut)}
-.wxrow{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-@media (max-width:640px){.wxrow{grid-template-columns:repeat(3,1fr)}}
+.wxrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.wx{min-width:0}.wd{white-space:nowrap;font-size:11.5px!important}.wi{font-size:24px!important}.wt{overflow-wrap:anywhere}
+@media (max-width:640px){.wxrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .wx{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:14px 6px;border-radius:20px;background:var(--paper);border:1px solid var(--line)}
-.wx.live{border-color:rgba(14,124,134,.35)}
+.wx.is-live{border-color:rgba(14,124,134,.35)}
 .wd{font:700 12px var(--sans);color:var(--mut)}.wi{font-size:26px;line-height:1.25}
 .wx b{font:400 30px/1 var(--serif)}.wx b small{font:600 13px var(--sans);color:var(--mut)}
 .wt{font-size:11.5px;color:var(--mut);line-height:1.25}.ws{font:700 12px var(--sans);margin-top:4px;color:var(--laterite)}

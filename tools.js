@@ -102,7 +102,7 @@
     const days = T.D.map(d => {
       const ds = `2026-12-${d.d}`, i = fc ? fc.daily.time.indexOf(ds) : -1, s = sunTimes(2026, 11, +d.d);
       if (i >= 0) { const [ic, txt] = WMO(fc.daily.weather_code[i]);
-        return `<div class="wx live"><span class="wd">${d.lab}</span><span class="wi">${ic}</span><b>${Math.round(fc.daily.temperature_2m_max[i])}°<small>/${Math.round(fc.daily.temperature_2m_min[i])}°</small></b><span class="wt">${txt} · 💧${fc.daily.precipitation_probability_max[i] ?? 0}%</span><span class="ws">🌅 ${s.set}</span></div>`; }
+        return `<div class="wx is-live"><span class="wd">${d.lab}</span><span class="wi">${ic}</span><b>${Math.round(fc.daily.temperature_2m_max[i])}°<small>/${Math.round(fc.daily.temperature_2m_min[i])}°</small></b><span class="wt">${txt} · 💧${fc.daily.precipitation_probability_max[i] ?? 0}%</span><span class="ws">🌅 ${s.set}</span></div>`; }
       return `<div class="wx"><span class="wd">${d.lab}</span><span class="wi">☀️</span><b>${TYPICAL.hi}°<small>/${TYPICAL.lo}°</small></b><span class="wt">Typically dry</span><span class="ws">🌅 ${s.set}</span></div>`;
     });
     $("#wxrow").innerHTML = days.join("");
