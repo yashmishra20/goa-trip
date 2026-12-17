@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Goa '26 · Photo uploader setup</title>
+<style>
+:root{--ink:#1B1410;--paper:#FFFBF4;--sand:#F4E9D8;--lat:#B5452A;--sea:#0E7C86;--line:rgba(27,20,16,.12)}
+*{box-sizing:border-box}body{margin:0;background:var(--sand);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 60px}
+h1{font:600 30px/1.1 Georgia,serif;margin:6px 0 6px}p.k{font:700 12px/1 sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--lat);margin:0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px 18px;margin:14px 0}
+ol{margin:0;padding-left:22px}li{margin:10px 0}b.ui{background:#eee4d3;border-radius:6px;padding:1px 6px;font-weight:600}
+code{background:#eee4d3;border-radius:6px;padding:1px 6px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:700 17px sans-serif;background:var(--ink);color:var(--paper);cursor:pointer;margin:10px 0 0;text-align:center;text-decoration:none}
+.btn.alt{background:var(--sea)}
+.ok{color:#2F6B3A;font-weight:700}.note{font-size:14px;color:#6E5A4B}
+pre{max-height:180px;overflow:auto;background:#1B1410;color:#F4E9D8;border-radius:14px;padding:12px;font-size:11px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<p class="k">Goa '26 · one-time setup</p>
+<h1>Photo uploader: 5-minute deploy</h1>
+<p class="note">Do this on your phone, signed in to the Google account with Google One. You only do it once.</p>
+
+<div class="card"><b>Step 1 · Copy the script</b>
+<button class="btn" id="copy">📋 Copy script</button>
+<p class="note" id="st">Tap the button, then go to step 2.</p>
+<pre id="code">Loading…</pre></div>
+
+<div class="card"><b>Step 2 · Create the project</b><ol>
+<li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com/home/projects/create</a> in <b>Chrome</b>.</li>
+<li>Turn on <b class="ui">⋮ → Desktop site</b> (the editor doesn't work in mobile view). Sign in if asked.</li>
+<li>Tap <b class="ui">Untitled project</b> at the top and rename it <code>Goa_2026 uploader</code>.</li>
+<li>In <b class="ui">Code.gs</b>, select all the sample code, delete it, and <b>paste</b> the script.</li>
+<li>Tap the <b class="ui">💾 Save</b> icon.</li></ol></div>
+
+<div class="card"><b>Step 3 · Add the passcode (private, not in the code)</b><ol>
+<li>Tap the <b class="ui">⚙️ Project Settings</b> gear on the left.</li>
+<li>Scroll to <b class="ui">Script properties</b> → <b class="ui">Add script property</b>.</li>
+<li>Property: <code>TRIP_PIN</code> · Value: your passcode → <b class="ui">Save script properties</b>.</li></ol></div>
+
+<div class="card"><b>Step 4 · Run setup once</b><ol>
+<li>Go back to the <b class="ui">&lt;&gt; Editor</b>. In the function dropdown at the top choose <code>setup</code>, then tap <b class="ui">▶ Run</b>.</li>
+<li><b class="ui">Review permissions</b> → pick your account.</li>
+<li>Google warns <i>“Google hasn't verified this app”</i>. That's normal for your own script: tap <b class="ui">Advanced</b> → <b class="ui">Go to Goa_2026 uploader (unsafe)</b> → <b class="ui">Allow</b>.</li>
+<li>The log at the bottom shows the <b>Goa_2026</b> folder link and <span class="ok">“Passcode is set ✅”</span>. If you already have a Goa_2026 folder, it uses that one.</li></ol></div>
+
+<div class="card"><b>Step 5 · Deploy and send the link</b><ol>
+<li>Tap <b class="ui">Deploy → New deployment</b>.</li>
+<li>Tap the <b class="ui">⚙️</b> next to “Select type” → <b class="ui">Web app</b>.</li>
+<li>Description <code>v1</code> · Execute as <b class="ui">Me</b> · Who has access <b class="ui">Anyone</b>.<br><span class="note">“Anyone” only means the website can reach it; every request still needs the passcode.</span></li>
+<li>Tap <b class="ui">Deploy</b> (approve again if asked) and <b>copy the Web app URL</b>. It ends in <code>/exec</code>.</li>
+<li>Paste that URL to Claude in the chat. That's it.</li></ol>
+<p class="note">Later updates: <b class="ui">Deploy → Manage deployments → ✏️ → Version: New version → Deploy</b> keeps the same URL.</p></div>
+</main>
+<script>
+(async () => {
+  const pre = document.getElementById('code'), st = document.getElementById('st');
+  let txt = '';
+  try { txt = await (await fetch('apps-script/Code.gs?v=' + Date.now(), { cache: 'no-store' })).text(); pre.textContent = txt; }
+  catch (e) { pre.textContent = 'Could not load the script. Check your connection and reload.'; }
+  document.getElementById('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(txt); st.innerHTML = '<span class="ok">✅ Copied. Now do step 2.</span>'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); st.innerHTML = '<span class="ok">✅ Copied (selected). Now do step 2.</span>'; }
+  };
+})();
+</script>
+</body>
+</html>
