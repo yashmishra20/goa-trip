@@ -533,3 +533,25 @@ details.alts ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}details.alts l
 .mem-tag.add{padding:6px 12px;cursor:pointer;background:rgba(255,194,122,.18);color:#FFC27A}
 .mem-acts{display:flex;gap:10px}
 .mem-view .mem-link{color:#FFC27A}.mem-view .mem-link.bad{color:#FF8A98}
+/* memories v2: people groups */
+.mem-status{margin:-4px 0 14px;font-size:14px;font-weight:600;color:var(--sea)}
+.mem-hint{color:var(--mut);font-size:14px;margin:0 0 14px}
+.mem-person.unnamed b{color:var(--azulejo);font-weight:600}
+.mem-people.dim{opacity:.6}
+.mem-more-btn{display:block;margin:18px 0 10px}
+.mem-same{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;background:var(--night);color:var(--paper);border-radius:var(--r);padding:18px 20px;margin-bottom:20px}
+.mem-same .mem-face{width:72px;height:72px}
+.mem-same .mem-faces{gap:10px}
+.mem-sametx{flex:1;min-width:150px;display:flex;flex-direction:column;gap:2px}
+.mem-sametx b{font:400 28px/1 var(--serif)}
+.mem-sametx span{font-size:14px;color:rgba(255,251,244,.7)}
+.mem-sameacts{display:flex;align-items:center;gap:12px}
+.mem-same .btn.primary{background:var(--sunset);color:var(--ink);padding:13px 20px}
+.mem-same .mem-link{color:#FFC27A}
+.mem-face.sm{width:40px;height:40px;box-shadow:none;background-color:#E9DCC8}
+.mem-pacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.mem-nameform{display:flex;gap:8px;flex:1;min-width:240px;max-width:460px}
+.mem-nameform input{flex:1;min-width:0;font:600 16px var(--sans);padding:11px 16px;border-radius:999px;border:1.5px solid var(--line2);background:var(--paper);color:var(--ink)}
+.mem-nameform input:focus{outline:none;border-color:var(--laterite)}
+.mem-nameform .btn{padding:11px 18px;font-size:15px}
+.mem-tag{cursor:pointer;padding:6px 12px}

@@ -1,16 +1,21 @@
 /**
- * Goa '26 photo uploader — Google Apps Script backend.
- * Runs inside YOUR Google account. Saves everything the website uploads into
- * Drive folder "Goa_2026", keeps an index (categories, people) in a Google Sheet
- * "Goa_2026 index" inside that folder, and only answers requests that carry the
- * trip passcode, which lives in Script properties (TRIP_PIN), never in this code.
+ * Goa '26 photo server — Google Apps Script backend (version 2).
+ * Runs inside YOUR Google account. Photos/videos live in Drive folder "Goa_2026"; an index
+ * (album, faces, who uploaded) lives in the Google Sheet "Goa_2026 index" in that folder.
+ * The website and Drive stay in sync both ways: delete on the site → Drive bin; delete or add
+ * in Drive → the site follows. Only requests carrying the trip passcode are answered; the
+ * passcode lives in Script properties (TRIP_PIN), never in this code.
  *
- * Deploy: Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone.
+ * First deploy: Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone.
+ * Updating:     paste this file → Save → Deploy → Manage deployments → ✏️ → Version: New version → Deploy
+ *               (the web app link stays the same).
  */
+const VERSION = 2;
 const FOLDER_NAME = 'Goa_2026';
 const INDEX_NAME = 'Goa_2026 index';
 const ORIGIN = 'https://yashmishra20.github.io';          // the website allowed to upload
-const COLS = ['id', 'name', 'mime', 'size', 'uploadedAt', 'uploader', 'category', 'people', 'faces', 'width', 'height', 'takenAt', 'hidden'];
+const COLS = ['id', 'name', 'mime', 'size', 'uploadedAt', 'uploader', 'category', 'people', 'faces', 'width', 'height', 'takenAt', 'hidden', 'ver'];
+const EDITABLE = ['category', 'faces', 'width', 'height', 'takenAt', 'ver', 'uploader'];
 
 /* ---------- run once from the editor (▶ setup) to create the folder + index ---------- */
 function setup() {
@@ -18,10 +23,11 @@ function setup() {
   Logger.log('Folder: ' + f.getUrl());
   Logger.log('Index sheet: ' + sh.getParent().getUrl());
   Logger.log(pin ? 'Passcode is set ✅' : '⚠️ Add TRIP_PIN in Project Settings → Script properties');
+  Logger.log('Server version ' + VERSION);
 }
 
 /* ---------- web app ---------- */
-function doGet() { return out_({ ok: true, app: 'Goa_2026 uploader' }); }
+function doGet() { return out_({ ok: true, app: 'Goa_2026 uploader', v: VERSION }); }
 
 function doPost(e) {
   try {
@@ -29,69 +35,100 @@ function doPost(e) {
     checkPin_(req.pin);
     const fn = ACTIONS[req.action];
     if (!fn) throw new Error('Unknown action');
-    return out_(Object.assign({ ok: true }, fn(req)));
+    return out_(Object.assign({ ok: true, v: VERSION }, fn(req)));
   } catch (err) {
-    return out_({ ok: false, error: String((err && err.message) || err) });
+    return out_({ ok: false, v: VERSION, error: String((err && err.message) || err) });
   }
 }
 
 const ACTIONS = {
-  // check passcode + basic info
-  ping: () => { const f = folder_(); return { folder: f.getName(), count: rows_().length }; },
+  ping: () => ({ folder: folder_().getName() }),
 
-  // start a resumable upload straight into Drive; the browser then sends the file in chunks
-  start: (r) => {
-    const size = Number(r.size) || 0;
-    if (!r.name || !r.mime || !size) throw new Error('Missing file info');
-    if (!/^(image|video)\//.test(r.mime)) throw new Error('Only photos and videos');
-    const meta = { name: String(r.name).slice(0, 200), mimeType: r.mime, parents: [folder_().getId()] };
-    const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size', {
-      method: 'post', contentType: 'application/json; charset=UTF-8', payload: JSON.stringify(meta), muteHttpExceptions: true,
-      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': r.mime, 'X-Upload-Content-Length': String(size), Origin: ORIGIN }
+  // resumable upload sessions straight into Drive, several at once; the browser then sends the bytes
+  startMany: (r) => {
+    const files = (r.files || []).slice(0, 20), fid = folder_().getId(), token = ScriptApp.getOAuthToken();
+    const reqs = files.map(f => {
+      const size = Number(f.size) || 0;
+      if (!f.name || !f.mime || !size || !/^(image|video)\//.test(f.mime)) return null;
+      return {
+        url: 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size',
+        method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+        payload: JSON.stringify({ name: String(f.name).slice(0, 200), mimeType: f.mime, parents: [fid] }),
+        headers: { Authorization: 'Bearer ' + token, 'X-Upload-Content-Type': f.mime, 'X-Upload-Content-Length': String(size), Origin: ORIGIN }
+      };
     });
-    if (res.getResponseCode() !== 200) throw new Error('Drive refused the upload (' + res.getResponseCode() + ')');
-    const h = res.getAllHeaders(), loc = h.Location || h.location;
-    if (!loc) throw new Error('No upload link from Drive');
-    return { uploadUrl: loc };
+    const live = reqs.filter(Boolean), res = live.length ? UrlFetchApp.fetchAll(live) : [];
+    let k = 0;
+    return {
+      urls: reqs.map(q => {
+        if (!q) return null;
+        const x = res[k++]; if (x.getResponseCode() !== 200) return null;
+        const h = x.getAllHeaders(); return h.Location || h.location || null;
+      })
+    };
   },
 
-  // after upload: record category / people / faces; videos get an unguessable view link so they can play
-  meta: (r) => {
+  // save index rows: new uploads (with uploader/takenAt) and on-device results (album, faces, size)
+  saveMany: (r) => {
+    const items = (r.items || []).slice(0, 60);
+    if (!items.length) return { saved: 0 };
+    const byId = {};
+    listFolder_().forEach(f => byId[f.id] = f);
+    return withLock_(() => {
+      const rows = rows_(), at = {};
+      rows.forEach((x, i) => at[x.id] = i);
+      let n = 0;
+      items.forEach(it => {
+        const f = byId[it.id]; if (!f) return;                  // only files inside Goa_2026
+        let row = rows[at[it.id]];
+        if (!row) { row = fromDrive_(f); rows.push(row); at[it.id] = rows.length - 1; if (/^video\//.test(f.mimeType)) share_(f.id); }
+        EDITABLE.forEach(c => { if (it[c] != null) row[c] = c === 'faces' ? clip_(JSON.stringify(it[c]), 49000) : clip_(it[c], 60); });
+        n++;
+      });
+      writeRows_(rows);
+      return { saved: n };
+    });
+  },
+
+  // everything the website needs; also syncs the index with what's really in the Drive folder
+  list: () => {
+    const byId = {}, files = listFolder_();
+    files.forEach(f => byId[f.id] = f);
+    const rows = withLock_(() => {
+      const old = rows_(), seen = {}, keep = [];
+      let changed = false;
+      old.forEach(x => { if (byId[x.id] && !seen[x.id]) { seen[x.id] = 1; keep.push(x); } else changed = true; });   // deleted in Drive
+      files.forEach(f => { if (!seen[f.id]) { keep.push(fromDrive_(f)); changed = true; if (/^video\//.test(f.mimeType)) share_(f.id); } });  // added in Drive
+      if (changed) writeRows_(keep);
+      return keep;
+    });
+    return {
+      items: rows.filter(x => !x.hidden).map(x => ({ id: x.id, name: x.name, mime: x.mime, size: Number(x.size) || 0, uploadedAt: x.uploadedAt, uploader: x.uploader, category: x.category, faces: parse_(x.faces, []), width: x.width, height: x.height, takenAt: x.takenAt, ver: Number(x.ver) || 0 })),
+      groups: groups_()
+    };
+  },
+
+  // delete on the website = move to the Drive bin (restorable for 30 days) + drop from the index
+  delete: (r) => {
     const file = inFolder_(r.id);
-    if (/^video\//.test(file.getMimeType())) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    upsert_(r.id, {
-      id: r.id, name: file.getName(), mime: file.getMimeType(), size: file.getSize(), uploadedAt: new Date().toISOString(),
-      uploader: clip_(r.uploader, 40), category: clip_(r.category, 40), people: JSON.stringify(r.people || []),
-      faces: JSON.stringify(r.faces || []), width: r.width || '', height: r.height || '', takenAt: r.takenAt || '', hidden: ''
-    }, true);
-    return { saved: r.id };
+    file.setTrashed(true);
+    withLock_(() => writeRows_(rows_().filter(x => x.id !== r.id)));
+    return { deleted: r.id };
   },
 
-  // manual fixes: change category or people on a photo, or hide it from the website
-  update: (r) => {
-    inFolder_(r.id);
-    const patch = {};
-    if (r.category != null) patch.category = clip_(r.category, 40);
-    if (r.people != null) patch.people = JSON.stringify(r.people);
-    if (r.hidden != null) patch.hidden = r.hidden ? '1' : '';
-    upsert_(r.id, patch, false);
-    return { saved: r.id };
+  // private thumbnails for many photos at once (photos stay private: fetched with your account)
+  thumbs: (r) => {
+    const size = Math.min(1600, Math.max(200, Number(r.size) || 400)), want = {};
+    (r.ids || []).slice(0, 16).forEach(id => want[id] = 1);
+    const files = listFolder_(true).filter(f => want[f.id] && f.thumbnailLink);
+    const res = files.length ? UrlFetchApp.fetchAll(files.map(f => ({ url: f.thumbnailLink.replace(/=s\d+$/, '=s' + size), headers: auth_(), muteHttpExceptions: true }))) : [];
+    const data = {};
+    files.forEach((f, i) => { if (res[i].getResponseCode() === 200) data[f.id] = 'data:image/jpeg;base64,' + Utilities.base64Encode(res[i].getContent()); });
+    return { data };
   },
+  thumb: (r) => { const d = ACTIONS.thumbs({ ids: [r.id], size: r.size }).data; return { data: d[r.id] || null }; },
 
-  // everything the website needs to draw the albums
-  list: () => ({ items: rows_().filter(x => !x.hidden).map(x => ({ id: x.id, name: x.name, mime: x.mime, size: x.size, uploadedAt: x.uploadedAt, uploader: x.uploader, category: x.category, people: parse_(x.people, []), faces: parse_(x.faces, []), width: x.width, height: x.height, takenAt: x.takenAt })) }),
-
-  // private thumbnail (photos stay private: the script fetches it with your account)
-  thumb: (r) => {
-    const file = inFolder_(r.id), size = Math.min(1600, Math.max(200, Number(r.size) || 480));
-    const meta = api_('https://www.googleapis.com/drive/v3/files/' + file.getId() + '?fields=thumbnailLink');
-    if (!meta.thumbnailLink) return { data: null };
-    const img = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=s' + size), { headers: auth_(), muteHttpExceptions: true });
-    if (img.getResponseCode() !== 200) return { data: null };
-    return { data: 'data:image/jpeg;base64,' + Utilities.base64Encode(img.getContent()) };
-  },
-
-  // full-size photo for the viewer / download (photos up to ~25 MB)
+  // full-size photo for download (photos up to ~25 MB); videos play through Drive's player
   full: (r) => {
     const file = inFolder_(r.id);
     if (!/^image\//.test(file.getMimeType())) return { videoUrl: 'https://drive.google.com/file/d/' + file.getId() + '/preview' };
@@ -99,14 +136,14 @@ const ACTIONS = {
     return { data: 'data:' + file.getMimeType() + ';base64,' + Utilities.base64Encode(file.getBlob().getBytes()), name: file.getName() };
   },
 
-  // people (face) registry: [{name, descriptors:[[128 numbers], ...]}]
-  people: () => ({ people: parse_(peopleCell_().getValue(), []) }),
-  savePeople: (r) => {
-    const lock = LockService.getScriptLock(); lock.waitLock(20000);
-    try { const json = JSON.stringify((r.people || []).slice(0, 30)); if (json.length > 45000) throw new Error('Too many faces saved'); peopleCell_().setValue(json); }
-    finally { lock.releaseLock(); }
+  // people groups: names, hidden groups, "not the same person" pairs (each face carries its group id)
+  groups: () => ({ groups: groups_() }),
+  saveGroups: (r) => withLock_(() => {
+    const json = JSON.stringify(r.groups || {});
+    if (json.length > 49000) throw new Error('Too many people saved');
+    groupsCell_().setValue(json);
     return { saved: true };
-  }
+  })
 };
 
 /* ---------- helpers ---------- */
@@ -115,7 +152,8 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function clip_(s, n) { return s == null ? '' : String(s).slice(0, n); }
 function parse_(s, d) { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function auth_() { return { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }; }
-function api_(url) { const r = UrlFetchApp.fetch(url, { headers: auth_(), muteHttpExceptions: true }); if (r.getResponseCode() !== 200) throw new Error('Drive error ' + r.getResponseCode()); return JSON.parse(r.getContentText()); }
+function withLock_(fn) { const l = LockService.getScriptLock(); l.waitLock(25000); try { return fn(); } finally { l.releaseLock(); } }
+function share_(id) { try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {} }
 
 function checkPin_(pin) {
   const want = props_().getProperty('TRIP_PIN');
@@ -132,6 +170,32 @@ function folder_() {
   return f;
 }
 
+// every photo/video in Goa_2026 (not in the bin), straight from the Drive API
+function listFolder_(withThumbs) {
+  const fid = folder_().getId(), out = [];
+  const fields = 'nextPageToken,files(id,name,mimeType,size,createdTime,imageMediaMetadata(width,height,time),videoMediaMetadata(width,height)' + (withThumbs ? ',thumbnailLink' : '') + ')';
+  const q = encodeURIComponent("'" + fid + "' in parents and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')");
+  let page = '';
+  do {
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + q + '&fields=' + encodeURIComponent(fields) + (page ? '&pageToken=' + page : ''), { headers: auth_(), muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('Drive error ' + r.getResponseCode());
+    const j = JSON.parse(r.getContentText());
+    (j.files || []).forEach(f => out.push(f));
+    page = j.nextPageToken || '';
+  } while (page);
+  return out;
+}
+
+// a new index row for a file that's in the folder (added through the site or straight in Drive)
+function fromDrive_(f) {
+  const m = f.imageMediaMetadata || f.videoMediaMetadata || {};
+  let taken = '';
+  const t = (f.imageMediaMetadata || {}).time;   // "2026:12:25 13:45:10" camera clock (IST on the trip)
+  const x = t && t.match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+  if (x) taken = Date.UTC(+x[1], x[2] - 1, +x[3], +x[4], +x[5], +x[6]);
+  return { id: f.id, name: f.name, mime: f.mimeType, size: f.size || '', uploadedAt: f.createdTime || new Date().toISOString(), uploader: 'Drive', category: '', people: '', faces: '[]', width: m.width || '', height: m.height || '', takenAt: taken, hidden: '', ver: 0 };
+}
+
 // only files inside Goa_2026 can be read or changed through this script
 function inFolder_(id) {
   if (!id) throw new Error('Missing id');
@@ -140,7 +204,7 @@ function inFolder_(id) {
   throw new Error('Not a Goa_2026 file');
 }
 
-function indexSheet_() {
+function spreadsheet_() {
   const p = props_(); let ss = null;
   const id = p.getProperty('INDEX_ID');
   if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) {} }
@@ -150,28 +214,31 @@ function indexSheet_() {
     DriveApp.getFileById(ss.getId()).moveTo(folder_());
     p.setProperty('INDEX_ID', ss.getId());
   }
+  return ss;
+}
+function indexSheet_() {
+  const ss = spreadsheet_();
   let sh = ss.getSheetByName('photos');
-  if (!sh) { sh = ss.getSheets()[0]; sh.setName('photos'); sh.getRange(1, 1, 1, COLS.length).setValues([COLS]); sh.setFrozenRows(1); }
-  if (!ss.getSheetByName('people')) ss.insertSheet('people').getRange('A1').setValue('[]');
+  if (!sh) { sh = ss.getSheets()[0]; sh.setName('photos'); sh.setFrozenRows(1); }
+  if (sh.getRange(1, 1, 1, COLS.length).getValues()[0].join() !== COLS.join()) {
+    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+    sh.getRange('L:L').setNumberFormat('@');      // takenAt stays a plain number, never a shifted date
+  }
   return sh;
 }
-function peopleCell_() { indexSheet_(); return SpreadsheetApp.openById(props_().getProperty('INDEX_ID')).getSheetByName('people').getRange('A1'); }
+function groupsCell_() {
+  const ss = spreadsheet_();
+  return (ss.getSheetByName('groups') || ss.insertSheet('groups')).getRange('A1');
+}
+function groups_() { return parse_(groupsCell_().getValue(), {}) || {}; }
 
 function rows_() {
   const sh = indexSheet_(), n = sh.getLastRow() - 1;
   if (n < 1) return [];
   return sh.getRange(2, 1, n, COLS.length).getValues().map(r => Object.fromEntries(COLS.map((c, i) => [c, r[i]])));
 }
-
-function upsert_(id, obj, create) {
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    const sh = indexSheet_(), n = sh.getLastRow() - 1;
-    const ids = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => r[0]) : [];
-    const at = ids.indexOf(id);
-    if (at < 0) { if (!create) throw new Error('Unknown photo'); sh.appendRow(COLS.map(c => obj[c] == null ? '' : obj[c])); return; }
-    const row = sh.getRange(at + 2, 1, 1, COLS.length), vals = row.getValues()[0];
-    COLS.forEach((c, i) => { if (obj[c] != null) vals[i] = obj[c]; });
-    row.setValues([vals]);
-  } finally { lock.releaseLock(); }
+function writeRows_(rows) {
+  const sh = indexSheet_(), old = Math.max(0, sh.getLastRow() - 1);
+  if (rows.length) sh.getRange(2, 1, rows.length, COLS.length).setValues(rows.map(r => COLS.map(c => r[c] == null ? '' : r[c])));
+  if (old > rows.length) sh.getRange(2 + rows.length, 1, old - rows.length, COLS.length).clearContent();
 }
