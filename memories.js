@@ -3,7 +3,8 @@
    (through our own Apps Script, see apps-script/Code.gs). Sorting happens on your device:
    - moments (beach, sunset, party, food, road trip...) with MobileCLIP-S0 (self-hosted, vendor/models)
    - faces with face-api (self-hosted, vendor/face): you name a face once, then it's recognised.
-   The passcode is never in this code: you type it, the script checks it, this browser remembers it. */
+   The passcode is never in this code: you type it, the script checks it, and it is kept only
+   until the page is closed or reloaded (it is asked again every time). */
 
 const API = "https://script.google.com/macros/s/AKfycbyIGe7E2uRRIo4_Q9rZVqnwXP5zpkMr82ioGO0jcp3sr_cbNQytbUjKDyb0u9KQfs1-/exec";
 const HERE = new URL(".", import.meta.url).href;
@@ -28,10 +29,11 @@ const ls = {
 };
 
 const S = {
-  pin: ls.get("goa26pin", ""), who: ls.get("goa26who", ""), items: ls.get("goa26mem", []), people: [],
+  pin: "", who: ls.get("goa26who", ""), items: ls.get("goa26mem", []), people: [],
   ignore: new Set(ls.get("goa26ignore", [])), tab: ls.get("goa26tab", "moments"), busy: 0, crops: new Map(), skipped: new Set()
 };
 const root = $("#mem");
+ls.del("goa26pin");   // forget a passcode saved by the older version of this page
 
 /* ================= server ================= */
 async function api(action, body = {}) {
@@ -316,11 +318,11 @@ function drawLock(msg) {
     e.preventDefault();
     const b = $("#memlock button"); b.disabled = true; b.textContent = "Checking…";
     S.pin = $("#mempin").value.trim();
-    try { await api("ping"); ls.set("goa26pin", S.pin); unlocked(); }
+    try { await api("ping"); unlocked(); }
     catch (err) { S.pin = ""; drawLock(/passcode/i.test(err.message) ? "That’s not the passcode." : err.message); }
   };
 }
-function lock() { S.pin = ""; ls.del("goa26pin"); drawLock("Enter the passcode again."); }
+function lock() { S.pin = ""; drawLock("Enter the passcode again."); }
 
 function unlocked() {
   $("#memin").innerHTML = `
