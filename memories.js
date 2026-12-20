@@ -458,8 +458,38 @@ function drawAlbums() {
 }
 
 /* ---------- people ---------- */
-function faceTile(x) {
-  return `<button class="mem-person${x.name ? "" : " unnamed"}" data-g="${esc(x.g.id)}"><span class="mem-face" data-face="${esc(x.g.id)}"></span><b>${esc(x.name || "Add a name")}</b><small>${x.count} ${x.count > 1 ? "photos" : "photo"}</small></button>`;
+function faceTile(x) {   // photo circle opens the person; the name is edited right here, in place
+  return `<div class="mem-person${x.name ? "" : " unnamed"}" data-gid="${esc(x.g.id)}">
+    <button class="mem-pface" data-g="${esc(x.g.id)}" aria-label="See photos of ${esc(x.name || "this person")}"><span class="mem-face" data-face="${esc(x.g.id)}"></span></button>
+    <button class="mem-pname" data-edit="${esc(x.g.id)}" title="${x.name ? "Rename" : "Add a name"}">${esc(x.name || "Add a name")}${x.name ? ' <i aria-hidden="true">✎</i>' : ""}</button>
+    <small>${x.count} ${x.count > 1 ? "photos" : "photo"}</small></div>`;
+}
+/* name / rename a person; the same name as someone else = the same person, so they merge */
+async function setName(gid, n) {
+  n = (n || "").trim().replace(/\s+/g, " ").slice(0, 30);
+  const same = n && Object.entries(S.meta.names || {}).find(([id, v]) => id !== gid && v.toLowerCase() === n.toLowerCase() && G.has(id));
+  if (same) moveFaces(same[0], gid);
+  if (n) S.meta.names[gid] = n; else delete S.meta.names[gid];
+  await flushSaves(); await saveMeta();
+}
+function editName(btn) {
+  const gid = btn.dataset.edit, cur = nameOf(gid);
+  const f = document.createElement("form"); f.className = "mem-inl"; f.autocomplete = "off";
+  f.innerHTML = `<input name="n" maxlength="30" placeholder="Name" value="${esc(cur)}" aria-label="Name" enterkeyhint="done"><button type="submit" aria-label="Save">✓</button>`;
+  btn.replaceWith(f);
+  const inp = f.n; inp.focus(); inp.select();
+  let done = false;
+  const finish = async save => {
+    if (done) return; done = true;
+    if (save && inp.value.trim() !== cur) {
+      f.classList.add("saving"); inp.disabled = true;
+      try { await setName(gid, inp.value); } catch (err) { alert(err.message); }
+    }
+    drawAlbums();
+  };
+  f.onsubmit = e => { e.preventDefault(); finish(true); };
+  inp.onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); finish(false); } };
+  inp.onblur = () => setTimeout(() => { if (!f.contains(document.activeElement)) finish(true); }, 150);
 }
 function drawPeople(box) {
   const all = groupList(), vis = all.filter(x => !x.hidden), hid = all.filter(x => x.hidden);
@@ -470,13 +500,14 @@ function drawPeople(box) {
       <div class="mem-sametx"><b>Same person?</b><span>${esc(sug[0].name || "Unnamed")} · ${esc(sug[1].name || "Unnamed")}</span></div>
       <div class="mem-sameacts"><button class="btn primary" id="memyes">Yes, merge</button><button class="mem-link" id="memno">No</button></div></div>`;
   if (!all.length) h += `<div class="mem-empty"><b>${work ? "Finding faces…" : "No faces yet."}</b><span>${work ? "People appear here as photos are checked on this device." : "Faces in your photos are grouped by person here automatically. Naming them is up to you."}</span></div>`;
-  else h += `<p class="mem-hint">Faces are grouped automatically. Tap someone to see their photos${main.some(x => !x.name) ? " or add a name (optional)" : ""}.</p>
+  else h += `<p class="mem-hint">Faces are grouped automatically. Tap a face to see their photos${main.some(x => !x.name) ? ", or tap “Add a name” to name them (optional)" : ""}.</p>
     <div class="mem-people">${main.map(faceTile).join("")}</div>
     ${more.length ? `<button class="mem-link mem-more-btn" id="memmore">${S.showMore ? "Hide" : "Show"} ${more.length} more ${more.length > 1 ? "people" : "person"} (1 photo each)</button>${S.showMore ? `<div class="mem-people">${more.map(faceTile).join("")}</div>` : ""}` : ""}
     ${hid.length ? `<button class="mem-link mem-more-btn" id="memhid">${S.showHidden ? "Close" : "Show"} hidden (${hid.length})</button>${S.showHidden ? `<div class="mem-people dim">${hid.map(faceTile).join("")}</div>` : ""}` : ""}`;
   box.innerHTML = h;
   box.querySelectorAll("[data-face]").forEach(el => groupFace(el.dataset.face).then(u => setBg(el, u)));
   box.querySelectorAll("[data-g]").forEach(b => b.onclick = () => openPerson(b.dataset.g));
+  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editName(b));
   const mo = $("#memmore"); if (mo) mo.onclick = () => { S.showMore = !S.showMore; drawAlbums(); };
   const hi = $("#memhid"); if (hi) hi.onclick = () => { S.showHidden = !S.showHidden; drawAlbums(); };
   if (sug) {
@@ -554,14 +585,8 @@ function openPerson(gid) {
     groupFace(gid).then(u => setBg(o.querySelector("[data-face]"), u));
     o.querySelector("form").onsubmit = async e => {
       e.preventDefault();
-      const n = e.target.n.value.trim().replace(/\s+/g, " ").slice(0, 30), btn = e.target.querySelector("button");
-      btn.disabled = true; btn.textContent = "Saving…";
-      try {
-        const same = n && Object.entries(S.meta.names || {}).find(([id, v]) => id !== gid && v.toLowerCase() === n.toLowerCase() && G.has(id));
-        if (same) { moveFaces(same[0], gid); }                     // same name = same person: merge them
-        if (n) S.meta.names[gid] = n; else delete S.meta.names[gid];
-        await flushSaves(); await saveMeta();
-      } catch (err) { alert(err.message); }
+      const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Saving…";
+      try { await setName(gid, e.target.n.value); } catch (err) { alert(err.message); }
       draw();
     };
     o.querySelector('[data-a="hide"]').onclick = async () => {

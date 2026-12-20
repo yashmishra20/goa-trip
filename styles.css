@@ -494,8 +494,17 @@ details.alts ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}details.alts l
 .mem-cap b{font:600 16px/1.2 var(--sans)}
 .mem-cap small{font-weight:700;font-size:13px;background:rgba(255,255,255,.2);border-radius:999px;padding:3px 9px}
 .mem-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:16px}
-.mem-person{border:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:20px;color:var(--ink)}
-.mem-person:hover{background:rgba(27,20,16,.05)}
+.mem-person{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:20px;color:var(--ink);min-width:0}
+.mem-pface{display:block;border:0;background:none;padding:4px;border-radius:50%;cursor:pointer;transition:transform .3s var(--ease)}
+.mem-pface:hover{transform:scale(1.04)}
+.mem-pname{border:0;background:none;cursor:pointer;font:600 16px/1.25 var(--sans);color:var(--ink);padding:4px 8px;border-radius:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mem-pname:hover{background:rgba(27,20,16,.06)}
+.mem-pname i{font-style:normal;font-size:13px;color:var(--mut)}
+.mem-person.unnamed .mem-pname{color:var(--azulejo)}
+.mem-inl{display:flex;gap:4px;width:100%;max-width:170px}
+.mem-inl input{flex:1;min-width:0;font:600 15px var(--sans);padding:7px 10px;border-radius:10px;border:1.5px solid var(--laterite);background:var(--paper);color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(181,69,42,.14)}
+.mem-inl button{flex:none;width:34px;border:0;border-radius:10px;background:var(--ink);color:var(--paper);font-size:16px;cursor:pointer}
+.mem-inl.saving{opacity:.6}
 .mem-person .mem-face{width:104px;height:104px;background-color:#E9DCC8;box-shadow:0 0 0 3px var(--paper),0 0 0 5px rgba(181,69,42,.4)}
 .mem-person b{font-size:16px}
 .mem-person small{color:var(--mut);font-size:13px}
@@ -555,3 +564,4 @@ details.alts ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}details.alts l
 .mem-nameform input:focus{outline:none;border-color:var(--laterite)}
 .mem-nameform .btn{padding:11px 18px;font-size:15px}
 .mem-tag{cursor:pointer;padding:6px 12px}
+.mem-pface .mem-face{display:block}
