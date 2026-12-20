@@ -447,7 +447,12 @@ function drawAlbums() {
   root.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   drawStatus();
   if (!S.items.length) { box.innerHTML = `<div class="mem-empty"><b>No photos yet.</b><span>Add the first ones above. Albums appear as soon as they’re uploaded.</span></div>`; return; }
-  if (S.tab === "all") { box.innerHTML = gridHTML(S.items); hookGrid(box, S.items); return; }
+  if (S.tab === "all") {
+    const wasSel = box.sel; if (box._bar) { box._bar.remove(); box._bar = null; } box.sel = null; box.classList.remove("selecting");
+    box.innerHTML = `<div class="mem-allhd"><span>${S.items.length} ${S.items.length > 1 ? "photos & videos" : "item"}</span>${selBtn}</div>` + gridHTML(S.items);
+    hookGrid(box, S.items, {}); hookSelectBtn(box, box); return;
+  }
+  if (box._bar) { box._bar.remove(); box._bar = null; box.sel = null; box.classList.remove("selecting"); }
   if (S.tab === "people") return drawPeople(box);
   const by = {}; S.items.forEach(it => { const c = CATS[it.category] ? it.category : ""; (by[c] = by[c] || []).push(it); });
   const tiles = Object.keys(CATS).filter(c => by[c]).map(c => ({ key: "c:" + c, title: CATS[c][0], ic: CATS[c][1], list: by[c] }));
@@ -543,12 +548,70 @@ function gridHTML(list) {
   }
   return h + (last !== null ? "</div>" : "");
 }
-let io;
-function hookGrid(box, list, ctx) {
-  io && io.disconnect();
-  io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); thumb(e.target.dataset.id).then(u => setBg(e.target, u)); } }), { rootMargin: "300px" });
-  box.querySelectorAll(".mem-ph").forEach(el => { io.observe(el); el.onclick = () => openViewer(list, list.findIndex(x => x.id === el.dataset.id), ctx); });
+function hookGrid(box, list, ctx = {}) {
+  box._io && box._io.disconnect();
+  const io = box._io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); thumb(e.target.dataset.id).then(u => setBg(e.target, u)); } }), { rootMargin: "300px" });
+  box._list = list; box._ctx = ctx;
+  box.querySelectorAll(".mem-ph").forEach(el => {
+    io.observe(el);
+    if (box.sel && box.sel.has(el.dataset.id)) el.classList.add("sel");
+    let t = 0, long = false;
+    el.onpointerdown = () => { long = false; clearTimeout(t); t = setTimeout(() => { long = true; if (!box.sel) startSelect(box); toggleSel(box, el); if (navigator.vibrate) navigator.vibrate(15); }, 520); };
+    el.onpointerup = el.onpointerleave = el.onpointercancel = () => clearTimeout(t);
+    el.oncontextmenu = e => e.preventDefault();
+    el.onclick = () => {
+      if (long) { long = false; return; }
+      if (box.sel) toggleSel(box, el);
+      else openViewer(list, list.findIndex(x => x.id === el.dataset.id), ctx);
+    };
+  });
 }
+
+/* ---------- select many photos → delete / "not this person" (stays on the same page) ---------- */
+function startSelect(box) {
+  box.sel = new Set(); box.classList.add("selecting");
+  const ctx = box._ctx || {}, host = box.closest(".mem-ov") || document.body;
+  const bar = document.createElement("div"); bar.className = "mem-selbar" + (host === document.body ? " page" : ""); box._bar = bar;
+  bar.innerHTML = `<button class="mem-link" data-s="cancel">Cancel</button><b data-s="n">Tap photos to select</b>
+    <button class="mem-link" data-s="all">Select all</button>
+    ${ctx.gid ? `<button class="mem-link" data-s="notme" disabled>Not ${esc(nameOf(ctx.gid) || "this person")}</button>` : ""}
+    <button class="btn mem-del" data-s="del" disabled>🗑 Delete</button>`;
+  host.appendChild(bar);
+  bar.onclick = async e => {
+    const k = (e.target.closest("[data-s]") || {}).dataset?.s; if (!k) return;
+    if (k === "cancel") return stopSelect(box);
+    if (k === "all") { const all = box.sel.size < box._list.length; box.querySelectorAll(".mem-ph").forEach(el => { el.classList.toggle("sel", all); all ? box.sel.add(el.dataset.id) : box.sel.delete(el.dataset.id); }); return selCount(box); }
+    const ids = [...box.sel]; if (!ids.length) return;
+    if (k === "notme") {
+      ids.forEach(id => { const it = S.items.find(x => x.id === id); if (!it) return; const fresh = "g" + Math.random().toString(36).slice(2, 10); it.faces.forEach(f => { if (f.g === ctx.gid) f.g = fresh; }); (S.meta.notSame = S.meta.notSame || []).push([ctx.gid, fresh]); queueSave({ id, faces: it.faces }); });
+      buildGroups(); flushSaves(); saveMeta().catch(() => {});
+      stopSelect(box); return after(box);
+    }
+    if (k === "del") {
+      const n = ids.length;
+      if (!confirm(`Delete ${n} ${n > 1 ? "items" : "item"}?\nThey’re removed from the website and moved to the Google Drive bin (you can restore them from there for 30 days).`)) return;
+      bar.querySelectorAll("button").forEach(b => b.disabled = true);
+      const label = bar.querySelector('[data-s="n"]'); let done = 0; const failed = [];
+      const work = ids.slice();
+      const worker = async () => { while (work.length) { const id = work.shift(); try { await api("delete", { id }); S.items = S.items.filter(x => x.id !== id); } catch (err) { failed.push(id); } done++; label.textContent = `Deleting ${done} of ${n}…`; } };
+      await Promise.all([worker(), worker(), worker()]);
+      buildGroups(); stopSelect(box); after(box);
+      if (failed.length) alert(`${failed.length} couldn’t be deleted. Check your connection and try again.`);
+    }
+  };
+  selCount(box);
+}
+function toggleSel(box, el) { const id = el.dataset.id; if (box.sel.has(id)) { box.sel.delete(id); el.classList.remove("sel"); } else { box.sel.add(id); el.classList.add("sel"); } selCount(box); }
+function selCount(box) {
+  const n = box.sel.size, bar = box._bar; if (!bar) return;
+  bar.querySelector('[data-s="n"]').textContent = n ? `${n} selected` : "Tap photos to select";
+  bar.querySelectorAll('[data-s="del"],[data-s="notme"]').forEach(b => b.disabled = !n);
+  bar.querySelector('[data-s="all"]').textContent = n < box._list.length ? "Select all" : "Clear";
+}
+function stopSelect(box) { box.sel = null; box.classList.remove("selecting"); box.querySelectorAll(".mem-ph.sel").forEach(el => el.classList.remove("sel")); box._bar && box._bar.remove(); box._bar = null; }
+function after(box) { const c = box._ctx || {}; if (c.redraw) c.redraw(); drawAlbums(); }
+const selBtn = `<button class="mem-link mem-selbtn" data-select>Select</button>`;
+function hookSelectBtn(scope, box) { const b = scope.querySelector("[data-select]"); if (b) b.onclick = () => box.sel ? stopSelect(box) : startSelect(box); }
 function overlay(cls) {
   const o = document.createElement("div"); o.className = "mem-ov " + cls; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.tabIndex = -1;
   document.body.appendChild(o); document.documentElement.classList.add("mem-noscroll");
@@ -558,16 +621,22 @@ function overlay(cls) {
 // keys go to the top-most overlay, wherever focus is
 document.addEventListener("keydown", e => {
   const all = document.querySelectorAll(".mem-ov"), o = all[all.length - 1];
-  if (!o || e.target.closest("input,select,textarea")) return;
-  if (e.key === "Escape") o.close();
+  if (!o || (e.target.closest && e.target.closest("input,select,textarea"))) return;
+  const body = o.querySelector(".mem-ovbody");
+  if (e.key === "Escape") { if (body && body.sel) stopSelect(body); else o.close(); }
   else if (o.onkey) o.onkey(e);
 });
 function openAlbum(title, list) {
   const o = overlay("mem-album");
-  o.innerHTML = `<div class="mem-ovhd"><button class="x" aria-label="Back">←</button><b>${esc(title)}</b><span>${list.length}</span></div><div class="mem-ovbody">${gridHTML(list)}</div>`;
-  o.querySelector(".x").onclick = o.close;
-  hookGrid(o.querySelector(".mem-ovbody"), list);
-  o.focus();
+  const draw = () => {
+    list = list.filter(x => S.items.some(y => y.id === x.id));
+    if (!list.length) { o.close(); return; }
+    o.innerHTML = `<div class="mem-ovhd"><button class="x" aria-label="Back">←</button><b>${esc(title)}</b><span>${list.length}</span>${selBtn}</div><div class="mem-ovbody">${gridHTML(list)}</div>`;
+    o.querySelector(".x").onclick = o.close;
+    const body = o.querySelector(".mem-ovbody");
+    hookGrid(body, list, { redraw: draw }); hookSelectBtn(o, body);
+  };
+  draw(); o.focus();
 }
 function openPerson(gid) {
   const o = overlay("mem-album");
@@ -575,7 +644,7 @@ function openPerson(gid) {
     const g = G.get(gid);
     if (!g) { o.close(); drawAlbums(); return; }
     const list = S.items.filter(it => g.items.has(it.id)), name = nameOf(gid), hidden = isHidden(gid);
-    o.innerHTML = `<div class="mem-ovhd"><button class="x" aria-label="Back">←</button><span class="mem-face sm" data-face="${esc(gid)}"></span><b>${esc(name || "Unnamed person")}</b><span>${list.length}</span></div>
+    o.innerHTML = `<div class="mem-ovhd"><button class="x" aria-label="Back">←</button><span class="mem-face sm" data-face="${esc(gid)}"></span><b>${esc(name || "Unnamed person")}</b><span>${list.length}</span>${selBtn}</div>
       <div class="mem-pacts">
         <form class="mem-nameform" autocomplete="off"><input name="n" maxlength="30" placeholder="${name ? "Rename" : "Add a name (optional)"}" value="${esc(name)}" aria-label="Name"><button class="btn primary" type="submit">Save</button></form>
         <button class="mem-link" data-a="hide">${hidden ? "Unhide this person" : "Hide this person"}</button>
@@ -593,7 +662,8 @@ function openPerson(gid) {
       S.meta.hidden = hidden ? S.meta.hidden.filter(x => x !== gid) : (S.meta.hidden || []).concat(gid);
       saveMeta().catch(() => {}); o.close(); drawAlbums();
     };
-    hookGrid(o.querySelector(".mem-ovbody"), list, { gid, redraw: draw });
+    const body = o.querySelector(".mem-ovbody");
+    hookGrid(body, list, { gid, redraw: draw }); hookSelectBtn(o, body);
   };
   draw(); o.focus();
 }
