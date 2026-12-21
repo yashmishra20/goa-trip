@@ -33,6 +33,7 @@ const ls = {
 const root = $("#mem");
 ls.del("goa26pin"); ls.del("goa26ignore"); ls.del("goa26mem");   // leftovers from the first version
 
+const DEV = ls.get("goa26dev", "") || (() => { const d = Math.random().toString(36).slice(2, 12); ls.set("goa26dev", d); return d; })();   // this device, so you don't get pinged about your own uploads
 const S = {
   pin: "", who: ls.get("goa26who", ""), tab: ls.get("goa26tab", "moments"),
   items: [], meta: { names: {}, hidden: [], notSame: [] }, local: new Map(), tried: new Set(),
@@ -165,7 +166,7 @@ async function flushSaves() {
   if (saving) { await saving; if (!saves.size) return; }
   if (!saves.size) return;
   const batch = [...saves.values()].slice(0, 40); batch.forEach(b => saves.delete(b.id));
-  saving = api("saveMany", { items: batch }).catch(e => { batch.forEach(b => saves.set(b.id, Object.assign(b, saves.get(b.id) || {}))); saveTimer = setTimeout(flushSaves, 8000); console.warn(e); });
+  saving = api("saveMany", { items: batch, who: S.who, dev: DEV }).catch(e => { batch.forEach(b => saves.set(b.id, Object.assign(b, saves.get(b.id) || {}))); saveTimer = setTimeout(flushSaves, 8000); console.warn(e); });
   await saving; saving = null;
   if (saves.size) return flushSaves();
 }
@@ -355,7 +356,7 @@ function drawUpdate() {
     <p class="mut">Yash: open the setup page, copy the new script into Apps Script, then Deploy → Manage deployments → ✏️ → New version → Deploy. The link stays the same.</p>
     <p><a class="btn primary" href="setup.html#update">Open the update steps</a></p></div>`;
 }
-function lock() { S.pin = ""; drawLock("Enter the passcode again."); }
+function lock() { S.pin = ""; stopLive(); drawLock("Enter the passcode again."); }
 
 function unlocked() {
   $("#memin").innerHTML = `
@@ -379,6 +380,7 @@ function unlocked() {
       <div class="mem-tools"><button class="mem-link" id="memrefresh">↻ Refresh</button><button class="mem-link" id="memlockbtn">Lock</button></div>
     </div>
     <p class="mem-status" id="memstatus" hidden></p>
+    <div class="mem-feed" id="memfeed" hidden></div>
     <div id="memalbums" class="mem-albums"><p class="mut">Loading…</p></div>`;
   const inp = $("#memfile"), drop = $("#memdrop"), nm = $("#memname");
   nm.oninput = () => { S.who = nm.value.trim(); ls.set("goa26who", S.who); nm.classList.remove("need"); };
@@ -390,20 +392,92 @@ function unlocked() {
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; ls.set("goa26tab", S.tab); drawAlbums(); });
   $("#memrefresh").onclick = refresh;
   $("#memlockbtn").onclick = () => { if (!uploading()) lock(); };
-  drawQueue(); refresh();
+  drawQueue(); refresh(); startLive();
 }
-async function refresh() {
-  const b = $("#memrefresh"); if (b) b.textContent = "↻ Loading…";
+async function refresh(silent) {
+  const b = $("#memrefresh"); if (b && !silent) b.textContent = "↻ Loading…";
   try {
     await flushSaves();
     const l = await api("list");
+    if (silent && busyUI()) { setTimeout(() => refresh(true), 5000); return; }   // don't redraw under your fingers
     const local = new Map(S.items.map(x => [x.id, x]));
     S.items = l.items.map(x => { const m = local.get(x.id); return m && (Number(m.ver) || 0) > (Number(x.ver) || 0) ? m : x; })
       .sort((a, c) => when(c) - when(a));
     S.meta = Object.assign({ names: {}, hidden: [], notSame: [] }, l.groups || {});
-    S.tried.clear(); buildGroups(); drawAlbums(); analyseSoon();
-  } catch (e) { const a = $("#memalbums"); if (a) a.innerHTML = `<p class="mem-err">${esc(e.message)}</p>`; }
-  if (b) b.textContent = "↻ Refresh";
+    S.lastList = Date.now();
+    S.tried.clear(); buildGroups(); drawAlbums(); drawFeed(); analyseSoon();
+  } catch (e) { if (!silent) { const a = $("#memalbums"); if (a) a.innerHTML = `<p class="mem-err">${esc(e.message)}</p>`; } }
+  if (b && !silent) b.textContent = "↻ Refresh";
+}
+// someone is selecting photos or typing a name: wait before redrawing
+const busyUI = () => !!(root.querySelector(".selecting") || (document.activeElement && root.contains(document.activeElement) && document.activeElement.matches("input")));
+
+/* ================= live sync across phones + activity feed ================= */
+let liveTimer = 0, polling = false;
+S.rev = null; S.feed = []; S.seen = ls.get("goa26seen", 0); S.oldServer = false;
+function startLive() {
+  stopLive();
+  const loop = async () => { await pollNow(); liveTimer = setTimeout(loop, document.visibilityState === "visible" ? (S.oldServer ? 30000 : 15000) : 60000); };
+  liveTimer = setTimeout(loop, 1500);
+}
+function stopLive() { clearTimeout(liveTimer); liveTimer = 0; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.pin && liveTimer) pollNow(); });
+async function pollNow() {
+  if (polling || !S.pin || document.visibilityState !== "visible") return;
+  polling = true;
+  try {
+    if (S.oldServer) { await refresh(true); return; }      // server not updated yet: just re-list
+    const r = await api("poll", { rev: S.rev, feed: S.rev == null });
+    const changed = S.rev != null && r.rev !== S.rev;
+    if (r.feed) onFeed(r.feed, S.rev == null);
+    S.rev = r.rev;
+    if (changed || Date.now() - (S.lastList || 0) > 120000) await refresh(true);   // + a full check every 2 min for changes made straight in Drive
+  } catch (e) { if (/Unknown action/i.test(e.message)) S.oldServer = true; }
+  finally { polling = false; }
+}
+function onFeed(feed, first) {
+  S.feed = feed;
+  const fresh = feed.filter(ev => ev.t > S.seen && ev.dev !== DEV && (ev.k === "add" || ev.k === "drive"));
+  if (!first && fresh.length) toast(fresh[0]);
+  const newest = feed.reduce((m, ev) => Math.max(m, ev.t), S.seen);
+  if (newest > S.seen) { S.seen = newest; ls.set("goa26seen", newest); }
+  drawFeed();
+}
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+function evText(ev) {
+  const who = ev.dev === DEV ? "You" : ev.who || "Someone";
+  if (ev.k === "add") return `<b>${esc(who)}</b> added ${plural(ev.n, "photo")}`;
+  if (ev.k === "del") return `<b>${esc(who)}</b> deleted ${plural(ev.n, "photo")}`;
+  if (ev.k === "drive") return `${plural(ev.n, "photo")} added straight in <b>Google Drive</b>`;
+  if (ev.k === "drivedel") return `${plural(ev.n, "photo")} removed in <b>Google Drive</b>`;
+  return "";
+}
+function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+const evItems = ev => (ev.ids || []).map(id => S.items.find(x => x.id === id)).filter(Boolean);
+function drawFeed() {
+  const box = $("#memfeed"); if (!box) return;
+  const list = (S.feed || []).filter(ev => evText(ev)).slice(0, 4);
+  box.hidden = !list.length; if (!list.length) return;
+  box.innerHTML = `<p class="mem-feedhd">Recent activity</p>` + list.map((ev, i) => {
+    const its = evItems(ev);
+    return `<button class="mem-ev" data-ev="${i}" ${its.length ? "" : "disabled"}><span class="mem-evtx">${ev.k === "add" || ev.k === "drive" ? "📸" : "🗑"} ${evText(ev)}</span><span class="mem-evthumbs">${its.slice(0, 3).map(x => `<i data-id="${esc(x.id)}"></i>`).join("")}</span><small>${ago(ev.t)}</small></button>`;
+  }).join("");
+  box.querySelectorAll(".mem-evthumbs i").forEach(el => thumb(el.dataset.id).then(u => setBg(el, u)));
+  box.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { const ev = list[+b.dataset.ev], its = evItems(ev); if (its.length) openAlbum(ev.k === "drive" ? "Added in Google Drive" : `${ev.dev === DEV ? "You" : ev.who} · ${ago(ev.t)}`, its); });
+}
+function toast(ev) {
+  document.querySelectorAll(".mem-toast").forEach(t => t.remove());
+  const t = document.createElement("div"); t.className = "mem-toast"; t.setAttribute("role", "status");
+  t.innerHTML = `<span>📸 ${evText(ev)}</span><button class="mem-link" data-t="view">View</button><button class="mem-tx" aria-label="Dismiss">✕</button>`;
+  document.body.appendChild(t);
+  const close = () => { t.classList.add("out"); setTimeout(() => t.remove(), 300); };
+  t.querySelector(".mem-tx").onclick = close;
+  t.querySelector('[data-t="view"]').onclick = () => {
+    close();
+    const its = evItems(ev);
+    if (its.length) openAlbum(`${ev.who} · ${ago(ev.t)}`, its); else document.getElementById("memories").scrollIntoView({ behavior: "smooth" });
+  };
+  setTimeout(close, 9000);
 }
 
 function drawStatus() {
@@ -593,7 +667,7 @@ function startSelect(box) {
       bar.querySelectorAll("button").forEach(b => b.disabled = true);
       const label = bar.querySelector('[data-s="n"]'); let done = 0; const failed = [];
       const work = ids.slice();
-      const worker = async () => { while (work.length) { const id = work.shift(); try { await api("delete", { id }); S.items = S.items.filter(x => x.id !== id); } catch (err) { failed.push(id); } done++; label.textContent = `Deleting ${done} of ${n}…`; } };
+      const worker = async () => { while (work.length) { const id = work.shift(); try { await api("delete", { id, who: S.who, dev: DEV }); S.items = S.items.filter(x => x.id !== id); } catch (err) { failed.push(id); } done++; label.textContent = `Deleting ${done} of ${n}…`; } };
       await Promise.all([worker(), worker(), worker()]);
       buildGroups(); stopSelect(box); after(box);
       if (failed.length) alert(`${failed.length} couldn’t be deleted. Check your connection and try again.`);
@@ -720,7 +794,7 @@ function openViewer(list, i, ctx) {
     }
     if (k === "del" && confirm("Delete this " + (isVid(it) ? "video" : "photo") + "?\nIt’s removed from the website and moved to the Google Drive bin (you can restore it from there for 30 days).")) {
       a.textContent = "Deleting…";
-      try { await api("delete", { id: it.id }); }
+      try { await api("delete", { id: it.id, who: S.who, dev: DEV }); }
       catch (err) { a.textContent = err.message; return; }
       S.items = S.items.filter(x => x.id !== it.id); buildGroups();
       list.splice(at, 1); ctx && ctx.redraw && ctx.redraw(); drawAlbums();
@@ -738,4 +812,5 @@ function openViewer(list, i, ctx) {
   show(); o.focus();
 }
 
+setInterval(() => { if (S.pin) drawFeed(); }, 60000);
 if (root) init();   // last, so everything above is defined

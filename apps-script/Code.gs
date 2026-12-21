@@ -1,5 +1,5 @@
 /**
- * Goa '26 photo server — Google Apps Script backend (version 2).
+ * Goa '26 photo server — Google Apps Script backend (version 3: live sync + activity).
  * Runs inside YOUR Google account. Photos/videos live in Drive folder "Goa_2026"; an index
  * (album, faces, who uploaded) lives in the Google Sheet "Goa_2026 index" in that folder.
  * The website and Drive stay in sync both ways: delete on the site → Drive bin; delete or add
@@ -10,7 +10,7 @@
  * Updating:     paste this file → Save → Deploy → Manage deployments → ✏️ → Version: New version → Deploy
  *               (the web app link stays the same).
  */
-const VERSION = 2;
+const VERSION = 3;
 const FOLDER_NAME = 'Goa_2026';
 const INDEX_NAME = 'Goa_2026 index';
 const ORIGIN = 'https://yashmishra20.github.io';          // the website allowed to upload
@@ -77,15 +77,17 @@ const ACTIONS = {
     return withLock_(() => {
       const rows = rows_(), at = {};
       rows.forEach((x, i) => at[x.id] = i);
-      let n = 0;
+      let n = 0; const added = [];
       items.forEach(it => {
         const f = byId[it.id]; if (!f) return;                  // only files inside Goa_2026
         let row = rows[at[it.id]];
         if (!row) { row = fromDrive_(f); rows.push(row); at[it.id] = rows.length - 1; if (/^video\//.test(f.mimeType)) share_(f.id); }
+        if (it.uploader && it.uploader !== 'Drive' && (!row.uploader || row.uploader === 'Drive')) added.push(it.id);   // a fresh upload from the site
         EDITABLE.forEach(c => { if (it[c] != null) row[c] = c === 'faces' ? clip_(JSON.stringify(it[c]), 49000) : clip_(it[c], 60); });
         n++;
       });
       writeRows_(rows);
+      bump_(added.length ? { k: 'add', who: clip_(r.who || items[0].uploader, 40), dev: clip_(r.dev, 20), n: added.length, ids: added } : null);
       return { saved: n };
     });
   },
@@ -97,9 +99,13 @@ const ACTIONS = {
     const rows = withLock_(() => {
       const old = rows_(), seen = {}, keep = [];
       let changed = false;
-      old.forEach(x => { if (byId[x.id] && !seen[x.id]) { seen[x.id] = 1; keep.push(x); } else changed = true; });   // deleted in Drive
-      files.forEach(f => { if (!seen[f.id]) { keep.push(fromDrive_(f)); changed = true; if (/^video\//.test(f.mimeType)) share_(f.id); } });  // added in Drive
-      if (changed) writeRows_(keep);
+      let gone = 0; const fresh = [];
+      old.forEach(x => { if (byId[x.id] && !seen[x.id]) { seen[x.id] = 1; keep.push(x); } else { changed = true; if (!seen[x.id]) gone++; } });   // deleted in Drive
+      files.forEach(f => { if (!seen[f.id]) { keep.push(fromDrive_(f)); changed = true; if (/^video\//.test(f.mimeType)) share_(f.id); if (Date.now() - Date.parse(f.createdTime || 0) > 180000) fresh.push(f.id); } });  // added in Drive
+      if (changed) {
+        writeRows_(keep);
+        bump_(fresh.length ? { k: 'drive', who: 'Google Drive', n: fresh.length, ids: fresh } : gone ? { k: 'drivedel', who: 'Google Drive', n: gone } : null);
+      }
       return keep;
     });
     return {
@@ -112,7 +118,7 @@ const ACTIONS = {
   delete: (r) => {
     const file = inFolder_(r.id);
     file.setTrashed(true);
-    withLock_(() => writeRows_(rows_().filter(x => x.id !== r.id)));
+    withLock_(() => { writeRows_(rows_().filter(x => x.id !== r.id)); bump_({ k: 'del', who: clip_(r.who, 40) || 'Someone', dev: clip_(r.dev, 20), n: 1 }); });
     return { deleted: r.id };
   },
 
@@ -142,9 +148,33 @@ const ACTIONS = {
     const json = JSON.stringify(r.groups || {});
     if (json.length > 49000) throw new Error('Too many people saved');
     groupsCell_().setValue(json);
+    bump_(null);
     return { saved: true };
-  })
+  }),
+
+  // cheap "anything new?" check every few seconds: a change counter + the recent activity feed
+  poll: (r) => {
+    const rev = Number(props_().getProperty('REV')) || 0;
+    return Number(r.rev) === rev && !r.feed ? { rev } : { rev, feed: feed_() };
+  }
 };
+
+/* ---------- live sync: change counter + activity feed ("Yash added 12 photos") ---------- */
+function feedCell_() { const ss = spreadsheet_(); return (ss.getSheetByName('feed') || ss.insertSheet('feed')).getRange('A1'); }
+function feed_() { return parse_(feedCell_().getValue(), []) || []; }
+// call inside the script lock; ev = null just marks "something changed"
+function bump_(ev) {
+  const p = props_();
+  p.setProperty('REV', String((Number(p.getProperty('REV')) || 0) + 1));
+  if (!ev) return;
+  const cell = feedCell_(), list = parse_(cell.getValue(), []) || [], now = Date.now(), last = list[0];
+  ev.t = now;
+  // keep one line per burst: same person, same action, within 10 minutes
+  if (last && last.k === ev.k && last.who === ev.who && last.dev === ev.dev && now - last.t < 600000) {
+    last.n += ev.n; last.t = now; last.ids = (last.ids || []).concat(ev.ids || []).slice(-40);
+  } else list.unshift(ev);
+  cell.setValue(JSON.stringify(list.slice(0, 25)));
+}
 
 /* ---------- helpers ---------- */
 function props_() { return PropertiesService.getScriptProperties(); }
