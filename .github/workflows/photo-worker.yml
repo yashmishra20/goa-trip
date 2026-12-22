@@ -1,0 +1,41 @@
+# Sorts new photos and groups faces in the background, so nobody has to keep the site open.
+# Needs one repository secret: TRIP_PIN (Settings → Secrets and variables → Actions).
+name: Sort photos & group faces
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: photo-worker
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  sort:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Anything new?
+        id: check
+        env:
+          TRIP_PIN: ${{ secrets.TRIP_PIN }}
+        run: |
+          if [ -z "$TRIP_PIN" ]; then echo "Add the TRIP_PIN secret first"; echo "todo=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          n=$(curl -sL -m 120 -H 'Content-Type: text/plain' --data "{\"action\":\"list\",\"pin\":\"$TRIP_PIN\"}" \
+            "https://script.google.com/macros/s/AKfycbyIGe7E2uRRIo4_Q9rZVqnwXP5zpkMr82ioGO0jcp3sr_cbNQytbUjKDyb0u9KQfs1-/exec" \
+            | python3 -c "import json,sys; j=json.load(sys.stdin); print(sum(1 for x in j.get('items',[]) if (x.get('ver') or 0) < 2))" || echo 0)
+          echo "items waiting: $n"; echo "todo=$n" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.todo != '0'
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.todo != '0'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools-src/worker-requirements.txt
+      - if: steps.check.outputs.todo != '0'
+        run: pip install -r tools-src/worker-requirements.txt
+      - if: steps.check.outputs.todo != '0'
+        env:
+          TRIP_PIN: ${{ secrets.TRIP_PIN }}
+        run: python tools-src/photo_worker.py

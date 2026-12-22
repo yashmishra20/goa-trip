@@ -19,7 +19,7 @@ const JOIN = 0.38;          // a face joins a group when its average similarity 
 const SUGGEST = 0.27;       // "Same person?" suggestion between two groups
 const MIN_W = 0.03, MIN_S = 0.6;   // ignore tiny / unclear faces (crowds in the background)
 const Q = 500;              // face vector storage: int8, value × 500
-const CHUNK = 8 * 1024 * 1024;     // multiple of 256 KB (Drive resumable upload rule)
+const CHUNK = 32 * 1024 * 1024;    // big pieces = fewer pauses on long videos (multiple of 256 KB, Drive rule)
 const PARALLEL = 4;
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -286,7 +286,9 @@ async function send(r) {
     S.local.set(id, r.blob);
     if (r.thumb) { thumbMem.set(id + "@400", r.thumb); }
     S.items = [{ id, name: r.name, mime: r.mime, size: r.blob.size, uploadedAt: new Date().toISOString(), uploader: S.who, category: "", faces: [], takenAt: r.when, ver: 0 }].concat(S.items.filter(x => x.id !== id));
-    queueSave({ id, uploader: S.who, takenAt: r.when, ver: 0 });
+    const vid = r.mime.startsWith("video/");
+    if (vid) S.items[0].ver = VER;   // videos: no sorting or faces, they live in the Videos album / Drive folder
+    queueSave({ id, uploader: S.who, takenAt: r.when, ver: vid ? VER : 0 });
     drawAlbumsSoon();
   } catch (e) { r.state = "Failed"; r.err = e.message; r.url = null; }
   active--; drawQueue(); tick();
@@ -298,7 +300,8 @@ addEventListener("beforeunload", e => { if (uploading() || saves.size) { e.preve
 /* ================= sorting + faces, after uploads (any device can finish the job) ================= */
 let analysing = false, analyseTimer = 0;
 function analyseSoon() { clearTimeout(analyseTimer); analyseTimer = setTimeout(analyse, 400); }
-const pending = () => S.items.filter(it => (Number(it.ver) || 0) < VER && !S.tried.has(it.id));
+const pending = () => S.items.filter(it => (Number(it.ver) || 0) < VER && !S.tried.has(it.id) && S.local.has(it.id) && !isVid(it));   // the rest: background worker
+const waiting = () => S.items.filter(it => (Number(it.ver) || 0) < VER && !isVid(it)).length;
 async function analyse() {
   if (analysing || uploading() || !S.pin) return;
   analysing = true; drawStatus();
@@ -312,8 +315,7 @@ async function analyse() {
       try {
         let c = null, W = 0, H = 0;
         const blob = S.local.get(it.id);
-        if (blob) [c, W, H] = /^video\//.test(it.mime) ? await videoCanvas(blob, 1600) : await imageCanvas(blob, 1600);
-        if (!c) { const u = await thumb(it.id, 1600); if (u) { const img = await loadImg(u); c = shrink(img, 1600); } }
+        if (blob) [c, W, H] = await imageCanvas(blob, 1600);
         if (!c) continue;                              // e.g. Drive hasn't made a video preview yet: try next visit
         const category = it.category || await Vm.sort(c);
         const found = await Vm.faces(c);
@@ -369,7 +371,7 @@ function unlocked() {
           <span class="mem-pick-s">Pick as many as you like<span class="mem-desk"> · or drop files here</span></span>
         </label>
         <div class="mem-who-row"><label for="memname">Uploading as</label><input id="memname" maxlength="30" placeholder="Your name" value="${esc(S.who)}" autocomplete="given-name"></div>
-        <p class="mem-note">Originals go to Drive at full quality, 4 at a time. Sorting and face groups happen after the uploads finish. Keep this screen open while it uploads.</p>
+        <p class="mem-note">Originals go to Drive at full quality, 4 at a time; videos go to the Videos folder. Keep this screen open only until the uploads finish. Sorting and face groups then happen in the background, even if you close the site.</p>
       </div>
       <div class="mem-q" id="memq" hidden></div>
     </div>
@@ -484,7 +486,8 @@ function drawStatus() {
   const el = $("#memstatus"); if (!el) return;
   const up = queue.filter(r => ["Waiting", "Preparing", "Converting to JPEG", "Ready", "Uploading"].includes(r.state)).length;
   const left = pending().length + (analysing ? 1 : 0);
-  const t = up ? `⬆️ Uploading ${up} ${up > 1 ? "files" : "file"}… sorting and face groups start when they’re done.` : analysing && left ? `🔎 Sorting and finding faces · ${left} to go` : "";
+  const bg = waiting();
+  const t = up ? `⬆️ Uploading ${up} ${up > 1 ? "files" : "file"}… keep this screen open until it’s done.` : analysing && left ? `🔎 Sorting and finding faces · ${left} to go (you can close the site; it finishes in the background)` : bg ? `✓ All uploaded. ${bg} ${bg > 1 ? "photos are" : "photo is"} being sorted in the background (a few minutes); you can close the site.` : "";
   el.hidden = !t; el.textContent = t;
 }
 function drawQueue() {
@@ -528,7 +531,7 @@ function drawAlbums() {
   }
   if (box._bar) { box._bar.remove(); box._bar = null; box.sel = null; box.classList.remove("selecting"); }
   if (S.tab === "people") return drawPeople(box);
-  const by = {}; S.items.forEach(it => { const c = CATS[it.category] ? it.category : ""; (by[c] = by[c] || []).push(it); });
+  const by = {}; S.items.forEach(it => { if (isVid(it)) return; const c = CATS[it.category] ? it.category : ""; (by[c] = by[c] || []).push(it); });
   const tiles = Object.keys(CATS).filter(c => by[c]).map(c => ({ key: "c:" + c, title: CATS[c][0], ic: CATS[c][1], list: by[c] }));
   const vids = S.items.filter(isVid); if (vids.length) tiles.push({ key: "v", title: "Videos", ic: "🎬", list: vids });
   box.innerHTML = `<div class="mem-tiles">${tiles.map(t => `<button class="mem-tile" data-k="${esc(t.key)}"><span class="mem-cov" data-id="${esc(cover(t.list).id)}"></span><span class="mem-cap"><b>${t.ic} ${esc(t.title)}</b><small>${t.list.length}</small></span></button>`).join("")}</div>`;
@@ -573,12 +576,12 @@ function editName(btn) {
 function drawPeople(box) {
   const all = groupList(), vis = all.filter(x => !x.hidden), hid = all.filter(x => x.hidden);
   const main = vis.filter(x => x.name || x.count >= 2), more = vis.filter(x => !(x.name || x.count >= 2));
-  const sug = suggestion(), work = pending().length || analysing;
+  const sug = suggestion(), work = waiting() || analysing;
   let h = "";
   if (sug) h += `<div class="mem-same"><div class="mem-faces"><span class="mem-face" data-face="${esc(sug[0].g.id)}"></span><span class="mem-face" data-face="${esc(sug[1].g.id)}"></span></div>
       <div class="mem-sametx"><b>Same person?</b><span>${esc(sug[0].name || "Unnamed")} · ${esc(sug[1].name || "Unnamed")}</span></div>
       <div class="mem-sameacts"><button class="btn primary" id="memyes">Yes, merge</button><button class="mem-link" id="memno">No</button></div></div>`;
-  if (!all.length) h += `<div class="mem-empty"><b>${work ? "Finding faces…" : "No faces yet."}</b><span>${work ? "People appear here as photos are checked on this device." : "Faces in your photos are grouped by person here automatically. Naming them is up to you."}</span></div>`;
+  if (!all.length) h += `<div class="mem-empty"><b>${work ? "Finding faces…" : "No faces yet."}</b><span>${work ? "People appear here within a few minutes as photos are sorted in the background." : "Faces in your photos are grouped by person here automatically. Naming them is up to you."}</span></div>`;
   else h += `<p class="mem-hint">Faces are grouped automatically. Tap a face to see their photos${main.some(x => !x.name) ? ", or tap “Add a name” to name them (optional)" : ""}.</p>
     <div class="mem-people">${main.map(faceTile).join("")}</div>
     ${more.length ? `<button class="mem-link mem-more-btn" id="memmore">${S.showMore ? "Hide" : "Show"} ${more.length} more ${more.length > 1 ? "people" : "person"} (1 photo each)</button>${S.showMore ? `<div class="mem-people">${more.map(faceTile).join("")}</div>` : ""}` : ""}

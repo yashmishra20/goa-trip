@@ -1,5 +1,5 @@
 /**
- * Goa '26 photo server — Google Apps Script backend (version 3: live sync + activity).
+ * Goa '26 photo server — Google Apps Script backend (version 4: live sync, activity, Videos folder).
  * Runs inside YOUR Google account. Photos/videos live in Drive folder "Goa_2026"; an index
  * (album, faces, who uploaded) lives in the Google Sheet "Goa_2026 index" in that folder.
  * The website and Drive stay in sync both ways: delete on the site → Drive bin; delete or add
@@ -10,7 +10,8 @@
  * Updating:     paste this file → Save → Deploy → Manage deployments → ✏️ → Version: New version → Deploy
  *               (the web app link stays the same).
  */
-const VERSION = 3;
+const VERSION = 4;
+const VIDEOS_NAME = 'Videos';                               // videos go to Goa_2026/Videos
 const FOLDER_NAME = 'Goa_2026';
 const INDEX_NAME = 'Goa_2026 index';
 const ORIGIN = 'https://yashmishra20.github.io';          // the website allowed to upload
@@ -23,6 +24,7 @@ function setup() {
   Logger.log('Folder: ' + f.getUrl());
   Logger.log('Index sheet: ' + sh.getParent().getUrl());
   Logger.log(pin ? 'Passcode is set ✅' : '⚠️ Add TRIP_PIN in Project Settings → Script properties');
+  Logger.log('Videos folder: ' + videos_().getUrl());
   Logger.log('Server version ' + VERSION);
 }
 
@@ -46,14 +48,14 @@ const ACTIONS = {
 
   // resumable upload sessions straight into Drive, several at once; the browser then sends the bytes
   startMany: (r) => {
-    const files = (r.files || []).slice(0, 20), fid = folder_().getId(), token = ScriptApp.getOAuthToken();
+    const files = (r.files || []).slice(0, 20), fid = folder_().getId(), vid = videos_().getId(), token = ScriptApp.getOAuthToken();
     const reqs = files.map(f => {
       const size = Number(f.size) || 0;
       if (!f.name || !f.mime || !size || !/^(image|video)\//.test(f.mime)) return null;
       return {
         url: 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size',
         method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
-        payload: JSON.stringify({ name: String(f.name).slice(0, 200), mimeType: f.mime, parents: [fid] }),
+        payload: JSON.stringify({ name: String(f.name).slice(0, 200), mimeType: f.mime, parents: [/^video\//.test(f.mime) ? vid : fid] }),
         headers: { Authorization: 'Bearer ' + token, 'X-Upload-Content-Type': f.mime, 'X-Upload-Content-Length': String(size), Origin: ORIGIN }
       };
     });
@@ -94,7 +96,8 @@ const ACTIONS = {
 
   // everything the website needs; also syncs the index with what's really in the Drive folder
   list: () => {
-    const byId = {}, files = listFolder_();
+    const byId = {}, files = listFolder_(), vid = videos_();
+    files.forEach(f => { if (/^video\//.test(f.mimeType) && (f.parents || []).indexOf(vid.getId()) < 0) { try { DriveApp.getFileById(f.id).moveTo(vid); } catch (e) {} } });
     files.forEach(f => byId[f.id] = f);
     const rows = withLock_(() => {
       const old = rows_(), seen = {}, keep = [];
@@ -191,6 +194,14 @@ function checkPin_(pin) {
   if (String(pin || '') !== String(want)) { Utilities.sleep(800); throw new Error('Wrong passcode'); }
 }
 
+function videos_() {
+  const p = props_(), id = p.getProperty('VIDEOS_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const root = folder_(), it = root.getFoldersByName(VIDEOS_NAME);
+  const f = it.hasNext() ? it.next() : root.createFolder(VIDEOS_NAME);
+  p.setProperty('VIDEOS_ID', f.getId());
+  return f;
+}
 function folder_() {
   const p = props_(), id = p.getProperty('FOLDER_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
@@ -202,9 +213,9 @@ function folder_() {
 
 // every photo/video in Goa_2026 (not in the bin), straight from the Drive API
 function listFolder_(withThumbs) {
-  const fid = folder_().getId(), out = [];
-  const fields = 'nextPageToken,files(id,name,mimeType,size,createdTime,imageMediaMetadata(width,height,time),videoMediaMetadata(width,height)' + (withThumbs ? ',thumbnailLink' : '') + ')';
-  const q = encodeURIComponent("'" + fid + "' in parents and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')");
+  const fid = folder_().getId(), vid = videos_().getId(), out = [];
+  const fields = 'nextPageToken,files(id,name,mimeType,size,createdTime,parents,imageMediaMetadata(width,height,time),videoMediaMetadata(width,height)' + (withThumbs ? ',thumbnailLink' : '') + ')';
+  const q = encodeURIComponent("('" + fid + "' in parents or '" + vid + "' in parents) and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')");
   let page = '';
   do {
     const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + q + '&fields=' + encodeURIComponent(fields) + (page ? '&pageToken=' + page : ''), { headers: auth_(), muteHttpExceptions: true });
@@ -229,8 +240,8 @@ function fromDrive_(f) {
 // only files inside Goa_2026 can be read or changed through this script
 function inFolder_(id) {
   if (!id) throw new Error('Missing id');
-  const file = DriveApp.getFileById(id), fid = folder_().getId(), parents = file.getParents();
-  while (parents.hasNext()) if (parents.next().getId() === fid) return file;
+  const file = DriveApp.getFileById(id), ok = [folder_().getId(), videos_().getId()], parents = file.getParents();
+  while (parents.hasNext()) if (ok.indexOf(parents.next().getId()) >= 0) return file;
   throw new Error('Not a Goa_2026 file');
 }
 
