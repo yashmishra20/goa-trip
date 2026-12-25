@@ -116,13 +116,23 @@ def assign(item):
 
 def main():
     if not PIN: sys.exit("TRIP_PIN secret is missing")
-    t0 = time.time()
+    t0, idle = time.time(), 0
+    while time.time() - t0 < BUDGET:          # keep going while people are still uploading
+        n = one_pass(t0)
+        if n: idle = 0; continue
+        idle += 1
+        if idle > 3 or DRY: break
+        time.sleep(30)
+
+
+def one_pass(t0):
     items = call("list")["items"]
     vids = [x for x in items if x["mime"].startswith("video/") and x.get("ver", 0) < VER]
     todo = [x for x in items if x["mime"].startswith("image/") and x.get("ver", 0) < VER]
     print(f"{len(items)} items · {len(todo)} photos to sort · {len(vids)} videos to mark")
     if vids and not DRY:   # videos: no sorting or faces, just mark them done
         for i in range(0, len(vids), 50): call("saveMany", items=[{"id": x["id"], "ver": VER} for x in vids[i:i + 50]])
+    G.clear()
     for x in items:
         for f in x.get("faces") or []:
             if x.get("ver", 0) >= VER and ok_face(f): add_to(f["g"], x["id"], vec(f["e"]))
@@ -141,7 +151,8 @@ def main():
             done += 1
         if len(batch) >= 12 and not DRY: call("saveMany", items=batch); batch = []
     if batch and not DRY: call("saveMany", items=batch)
-    print(f"sorted {done} photos in {time.time() - t0:.0f}s" + (" (dry run, nothing saved)" if DRY else ""))
+    print(f"sorted {done} photos ({time.time() - t0:.0f}s)" + (" (dry run, nothing saved)" if DRY else ""))
+    return done + (0 if DRY else len(vids))
 
 
 if __name__ == "__main__":

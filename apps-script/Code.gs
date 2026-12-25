@@ -1,5 +1,5 @@
 /**
- * Goa '26 photo server — Google Apps Script backend (version 5: live sync, activity, Videos folder, fast bulk delete).
+ * Goa '26 photo server — Google Apps Script backend (version 6: live sync, activity, Videos folder, fast bulk delete, instant background sorting).
  * Runs inside YOUR Google account. Photos/videos live in Drive folder "Goa_2026"; an index
  * (album, faces, who uploaded) lives in the Google Sheet "Goa_2026 index" in that folder.
  * The website and Drive stay in sync both ways: delete on the site → Drive bin; delete or add
@@ -10,7 +10,8 @@
  * Updating:     paste this file → Save → Deploy → Manage deployments → ✏️ → Version: New version → Deploy
  *               (the web app link stays the same).
  */
-const VERSION = 5;
+const VERSION = 6;
+const WORKER = 'https://api.github.com/repos/yashmishra20/goa-trip/actions/workflows/photo-worker.yml/dispatches';
 const VIDEOS_NAME = 'Videos';                               // videos go to Goa_2026/Videos
 const FOLDER_NAME = 'Goa_2026';
 const INDEX_NAME = 'Goa_2026 index';
@@ -90,6 +91,7 @@ const ACTIONS = {
       });
       writeRows_(rows);
       bump_(added.length ? { k: 'add', who: clip_(r.who || items[0].uploader, 40), dev: clip_(r.dev, 20), n: added.length, ids: added } : null);
+      if (added.length) kickWorker_();
       return { saved: n };
     });
   },
@@ -108,6 +110,7 @@ const ACTIONS = {
       if (changed) {
         writeRows_(keep);
         bump_(fresh.length ? { k: 'drive', who: 'Google Drive', n: fresh.length, ids: fresh } : gone ? { k: 'drivedel', who: 'Google Drive', n: gone } : null);
+        if (fresh.length) kickWorker_();
       }
       return keep;
     });
@@ -176,6 +179,19 @@ const ACTIONS = {
     return Number(r.rev) === rev && !r.feed ? { rev } : { rev, feed: feed_() };
   }
 };
+
+/* ---------- wake the GitHub sorting worker right after new photos arrive (needs GH_TOKEN in Script properties) ---------- */
+function kickWorker_() {
+  const p = props_(), token = p.getProperty('GH_TOKEN');
+  if (!token) return;
+  const last = Number(p.getProperty('KICKED')) || 0;
+  if (Date.now() - last < 30000) return;                 // at most every 30 s; the worker keeps going while photos keep coming
+  p.setProperty('KICKED', String(Date.now()));
+  try {
+    UrlFetchApp.fetch(WORKER, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ ref: 'main' }), muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+  } catch (e) {}
+}
 
 /* ---------- live sync: change counter + activity feed ("Yash added 12 photos") ---------- */
 function feedCell_() { const ss = spreadsheet_(); return (ss.getSheetByName('feed') || ss.insertSheet('feed')).getRange('A1'); }

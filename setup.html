@@ -31,12 +31,13 @@ pre{max-height:180px;overflow:auto;background:#1B1410;color:#F4E9D8;border-radiu
 <li>In <b class="ui">Code.gs</b>: select all (Ctrl/⌘+A), delete, <b>paste</b>, then <b class="ui">💾 Save</b>.</li>
 <li><b class="ui">Deploy → Manage deployments</b> → the <b class="ui">✏️ pencil</b> → <b class="ui">Version: New version</b> → <b class="ui">Deploy</b>. If Google asks for permission again, allow it (same as the first time).</li>
 <li>Done. The link stays the same; tell Claude in the chat.</li></ol>
-<p class="note">Your passcode, folder and photos stay exactly as they are. Check: your web app link should show <code>"v":4</code>.</p></div>
+<p class="note">Your passcode, folder and photos stay exactly as they are. Check: your web app link should show <code>"v":6</code>.</p></div>
 
 <div class="card" id="worker" style="border:2px solid var(--lat)"><b>🤖 Background sorting (one time, 1 minute)</b>
 <p class="note">Lets a free GitHub worker sort photos and group faces after you close the site.</p><ol>
 <li>Open <a href="https://github.com/yashmishra20/goa-trip/settings/secrets/actions/new" target="_blank" rel="noopener">github.com/yashmishra20/goa-trip → Settings → Secrets and variables → Actions → New repository secret</a>.</li>
 <li>Name: <code>TRIP_PIN</code> · Secret: your trip passcode → <b class="ui">Add secret</b>. (Secrets are private; nobody can read them back, not even on GitHub.)</li>
+<li><b>Instant sorting</b> (otherwise GitHub may only run it every few hours): create a token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained tokens → Generate new token</a>: name <code>goa-photos</code>, <b class="ui">Only select repositories → goa-trip</b>, <b class="ui">Add permissions → Actions</b> → change its <b class="ui">Access: Read-only ▾</b> to <b class="ui">Read and write</b> → <b class="ui">Generate token</b>. Copy it, then in Apps Script <b class="ui">⚙️ Project Settings → Script properties → Add script property</b>: <code>GH_TOKEN</code> = the token → Save.</li>
 <li>Optional check: <a href="https://github.com/yashmishra20/goa-trip/actions/workflows/photo-worker.yml" target="_blank" rel="noopener">Actions → Sort photos &amp; group faces</a> → <b class="ui">Run workflow</b>. A green ✓ means it works. After that it runs by itself every few minutes.</li></ol></div>
 
 <div class="card"><b>Step 1 · Copy the script</b>
