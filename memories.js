@@ -310,7 +310,7 @@ addEventListener("beforeunload", e => { if (uploading() || saves.size) { e.preve
 /* ================= sorting + faces, after uploads (any device can finish the job) ================= */
 let analysing = false, analyseTimer = 0;
 function analyseSoon() { clearTimeout(analyseTimer); analyseTimer = setTimeout(analyse, 400); }
-const pending = () => S.items.filter(it => (Number(it.ver) || 0) < VER && !S.tried.has(it.id) && S.local.has(it.id) && !isVid(it));   // the rest: background worker
+const pending = () => S.items.filter(it => (Number(it.ver) || 0) < VER && !S.tried.has(it.id) && !isVid(it));   // own uploads first; leftovers too, so any open phone finishes the job (GitHub worker is the backup)
 const waiting = () => S.items.filter(it => (Number(it.ver) || 0) < VER && !isVid(it)).length;
 async function analyse() {
   if (analysing || uploading() || !S.pin) return;
@@ -326,6 +326,7 @@ async function analyse() {
         let c = null, W = 0, H = 0;
         const blob = S.local.get(it.id);
         if (blob) [c, W, H] = await imageCanvas(blob, 1600);
+        if (!c) { const u = await thumb(it.id, 1600); if (u) { const img = await loadImg(u); c = shrink(img, 1600); } }
         if (!c) continue;                              // e.g. Drive hasn't made a video preview yet: try next visit
         const category = it.category || await Vm.sort(c);
         const found = await Vm.faces(c);
@@ -381,7 +382,7 @@ function unlocked() {
           <span class="mem-pick-s">Pick as many as you like<span class="mem-desk"> · or drop files here</span></span>
         </label>
         <div class="mem-who-row"><label for="memname">Uploading as</label><input id="memname" maxlength="30" placeholder="Your name" value="${esc(S.who)}" autocomplete="given-name"></div>
-        <p class="mem-note">Originals go to Drive at full quality, 4 at a time; videos go to the Videos folder. Keep this screen open only until the uploads finish. Sorting and face groups then happen in the background, even if you close the site.</p>
+        <p class="mem-note">Originals go to Drive at full quality, 4 at a time; videos go to the Videos folder. Keep this screen open only until the uploads finish. Sorting and face groups happen after that, on this phone or the next one that opens Photos.</p>
       </div>
       <div class="mem-q" id="memq" hidden></div>
       <p class="mem-picking" id="mempicking" hidden><span class="mem-spin"></span>Getting your files from the gallery… with hundreds of photos or big videos the phone can take a minute before uploads start.</p>
@@ -501,7 +502,7 @@ function drawStatus() {
   const up = queue.filter(r => ["Waiting", "Preparing", "Converting to JPEG", "Ready", "Uploading"].includes(r.state)).length;
   const left = pending().length + (analysing ? 1 : 0);
   const bg = waiting();
-  const t = up ? `⬆️ Uploading ${up} ${up > 1 ? "files" : "file"}… keep this screen open until it’s done.` : analysing && left ? `🔎 Sorting and finding faces · ${left} to go (you can close the site; it finishes in the background)` : bg ? `✓ All uploaded. ${bg} ${bg > 1 ? "photos are" : "photo is"} being sorted in the background (a few minutes); you can close the site.` : "";
+  const t = up ? `⬆️ Uploading ${up} ${up > 1 ? "files" : "file"}… keep this screen open until it’s done.` : analysing && left ? `🔎 Sorting and finding faces · ${left} to go (if you close the site, the next phone that opens Photos finishes it)` : bg ? `✓ All uploaded. ${bg} ${bg > 1 ? "photos are" : "photo is"} waiting to be sorted; it finishes on any phone that opens Photos.` : "";
   el.hidden = !t; el.textContent = t;
 }
 let qTimer = 0;
@@ -612,7 +613,7 @@ function drawPeople(box) {
   if (sug) h += `<div class="mem-same"><div class="mem-faces"><span class="mem-face" data-face="${esc(sug[0].g.id)}"></span><span class="mem-face" data-face="${esc(sug[1].g.id)}"></span></div>
       <div class="mem-sametx"><b>Same person?</b><span>${esc(sug[0].name || "Unnamed")} · ${esc(sug[1].name || "Unnamed")}</span></div>
       <div class="mem-sameacts"><button class="btn primary" id="memyes">Yes, merge</button><button class="mem-link" id="memno">No</button></div></div>`;
-  if (!all.length) h += `<div class="mem-empty"><b>${work ? "Finding faces…" : "No faces yet."}</b><span>${work ? "People appear here within a few minutes as photos are sorted in the background." : "Faces in your photos are grouped by person here automatically. Naming them is up to you."}</span></div>`;
+  if (!all.length) h += `<div class="mem-empty"><b>${work ? "Finding faces…" : "No faces yet."}</b><span>${work ? "People appear here as photos get sorted." : "Faces in your photos are grouped by person here automatically. Naming them is up to you."}</span></div>`;
   else h += `<p class="mem-hint">Faces are grouped automatically. Tap a face to see their photos${main.some(x => !x.name) ? ", or tap “Add a name” to name them (optional)" : ""}.</p>
     <div class="mem-people">${main.map(faceTile).join("")}</div>
     ${more.length ? `<button class="mem-link mem-more-btn" id="memmore">${S.showMore ? "Hide" : "Show"} ${more.length} more ${more.length > 1 ? "people" : "person"} (1 photo each)</button>${S.showMore ? `<div class="mem-people">${more.map(faceTile).join("")}</div>` : ""}` : ""}
