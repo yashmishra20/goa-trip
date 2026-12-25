@@ -1,5 +1,5 @@
 /**
- * Goa '26 photo server — Google Apps Script backend (version 4: live sync, activity, Videos folder).
+ * Goa '26 photo server — Google Apps Script backend (version 5: live sync, activity, Videos folder, fast bulk delete).
  * Runs inside YOUR Google account. Photos/videos live in Drive folder "Goa_2026"; an index
  * (album, faces, who uploaded) lives in the Google Sheet "Goa_2026 index" in that folder.
  * The website and Drive stay in sync both ways: delete on the site → Drive bin; delete or add
@@ -10,7 +10,7 @@
  * Updating:     paste this file → Save → Deploy → Manage deployments → ✏️ → Version: New version → Deploy
  *               (the web app link stays the same).
  */
-const VERSION = 4;
+const VERSION = 5;
 const VIDEOS_NAME = 'Videos';                               // videos go to Goa_2026/Videos
 const FOLDER_NAME = 'Goa_2026';
 const INDEX_NAME = 'Goa_2026 index';
@@ -123,6 +123,21 @@ const ACTIONS = {
     file.setTrashed(true);
     withLock_(() => { writeRows_(rows_().filter(x => x.id !== r.id)); bump_({ k: 'del', who: clip_(r.who, 40) || 'Someone', dev: clip_(r.dev, 20), n: 1 }); });
     return { deleted: r.id };
+  },
+
+  // delete many at once: all files go to the Drive bin in parallel, one index update
+  deleteMany: (r) => {
+    const ids = (r.ids || []).slice(0, 60), inFolder = {};
+    listFolder_().forEach(f => inFolder[f.id] = 1);
+    const ok = ids.filter(id => inFolder[id]);                 // anything else is already gone, or not ours
+    const res = ok.length ? UrlFetchApp.fetchAll(ok.map(id => ({ url: 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id), method: 'patch', contentType: 'application/json', payload: JSON.stringify({ trashed: true }), headers: auth_(), muteHttpExceptions: true }))) : [];
+    const done = ok.filter((id, i) => res[i].getResponseCode() === 200), failed = ok.filter((id, i) => res[i].getResponseCode() !== 200);
+    withLock_(() => {
+      const gone = {}; done.forEach(id => gone[id] = 1);
+      writeRows_(rows_().filter(x => !gone[x.id]));
+      bump_(done.length ? { k: 'del', who: clip_(r.who, 40) || 'Someone', dev: clip_(r.dev, 20), n: done.length } : null);
+    });
+    return { deleted: done, failed };
   },
 
   // private thumbnails for many photos at once (photos stay private: fetched with your account)

@@ -210,11 +210,21 @@ const heic = () => heicP || (heicP = new Promise((res, rej) => { const s = docum
 
 /* ================= uploads: 4 at a time, original files, nothing waits for sorting ================= */
 const queue = []; let urlBusy = false, urlWait = 0, preparing = false, active = 0, wake = null;
+let lastAdd = 0;
 function addFiles(files) {
+  picking(false); lastAdd = Date.now();
   files = [...files].filter(f => /^(image|video)\//.test(mimeOf(f)));
   if (!files.length) return;
-  for (const f of files) queue.push({ f, key: Math.random().toString(36).slice(2), state: "Waiting", p: 0 });
+  const big = files.length > 24;
+  for (const f of files) queue.push({ f, key: Math.random().toString(36).slice(2), state: "Waiting", p: 0, size: f.size, noThumb: big });
   holdAwake(); drawQueue(); tick();
+  const q = $("#memq"); if (q) q.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+/* the phone can take a while to hand over hundreds of files / huge videos after you tap ✓ */
+function picking(on) {
+  const el = $("#mempicking"); if (!el) return;
+  el.hidden = !on; clearTimeout(picking.t);
+  if (on) picking.t = setTimeout(() => { el.hidden = true; }, 2 * 60e3);
 }
 const uploading = () => queue.some(r => !["Done", "Failed", "Gone"].includes(r.state));
 function tick() {
@@ -242,12 +252,12 @@ async function prepareNext() {
       const out = await (await heic())({ blob: f, toType: "image/jpeg", quality: 0.97 });
       r.blob = Array.isArray(out) ? out[0] : out; r.name = r.name.replace(/\.hei[cf]$/i, "") + ".jpg"; r.mime = "image/jpeg";
     }
-    if (r.mime.startsWith("image/") && window.createImageBitmap) {
+    if (!r.noThumb && r.mime.startsWith("image/") && window.createImageBitmap) {
       try { const b = await createImageBitmap(r.blob, { resizeWidth: 160, resizeQuality: "medium", imageOrientation: "from-image" }); const c = document.createElement("canvas"); c.width = b.width; c.height = b.height; c.getContext("2d").drawImage(b, 0, 0); r.thumb = c.toDataURL("image/jpeg", 0.7); } catch (e) {}
     }
     r.state = "Ready";
   } catch (e) { r.state = "Failed"; r.err = "Couldn’t read this file"; }
-  preparing = false; drawQueue(); tick();
+  preparing = false; drawQueueSoon(); tick();
 }
 async function getUrls(rows) {
   urlBusy = true;
@@ -255,7 +265,7 @@ async function getUrls(rows) {
     const { urls } = await api("startMany", { files: rows.map(r => ({ name: r.name, mime: r.mime, size: r.blob.size })) });
     rows.forEach((r, i) => { if (urls[i]) r.url = urls[i]; else { r.state = "Failed"; r.err = "Drive refused this file"; } });
   } catch (e) { rows.forEach(r => { r.state = "Failed"; r.err = e.message; }); }
-  urlBusy = false; drawQueue(); tick();
+  urlBusy = false; drawQueueSoon(); tick();
 }
 function put(url, blob, start, total, onp) {
   return new Promise((res, rej) => {
@@ -291,7 +301,7 @@ async function send(r) {
     queueSave({ id, uploader: S.who, takenAt: r.when, ver: vid ? VER : 0 });
     drawAlbumsSoon();
   } catch (e) { r.state = "Failed"; r.err = e.message; r.url = null; }
-  active--; drawQueue(); tick();
+  active--; drawQueueSoon(); tick();
 }
 async function holdAwake() { try { if (!wake && navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); } catch (e) {} }
 function releaseAwake() { try { wake && wake.release(); } catch (e) {} wake = null; }
@@ -328,7 +338,7 @@ async function analyse() {
         queueSave({ id: it.id, category, faces: it.faces, width: it.width || "", height: it.height || "", ver: VER });
         drawAlbumsSoon();
       } catch (e) { console.warn("analysis skipped", it.name, e); }
-      await sleep(30);
+      await sleep(150);                               // keep the phone responsive
     }
   } catch (e) { console.warn("vision unavailable", e); }
   analysing = false; await flushSaves(); drawStatus(); drawAlbums();
@@ -374,6 +384,7 @@ function unlocked() {
         <p class="mem-note">Originals go to Drive at full quality, 4 at a time; videos go to the Videos folder. Keep this screen open only until the uploads finish. Sorting and face groups then happen in the background, even if you close the site.</p>
       </div>
       <div class="mem-q" id="memq" hidden></div>
+      <p class="mem-picking" id="mempicking" hidden><span class="mem-spin"></span>Getting your files from the gallery… with hundreds of photos or big videos the phone can take a minute before uploads start.</p>
     </div>
     <div class="mem-bar">
       <div class="mem-tabs" role="tablist">
@@ -386,7 +397,10 @@ function unlocked() {
     <div id="memalbums" class="mem-albums"><p class="mut">Loading…</p></div>`;
   const inp = $("#memfile"), drop = $("#memdrop"), nm = $("#memname");
   nm.oninput = () => { S.who = nm.value.trim(); ls.set("goa26who", S.who); nm.classList.remove("need"); };
-  inp.onclick = e => { if (!S.who) { e.preventDefault(); nm.classList.add("need"); nm.focus(); nm.placeholder = "Type your name first"; } };
+  inp.onclick = e => { if (!S.who) { e.preventDefault(); nm.classList.add("need"); nm.focus(); nm.placeholder = "Type your name first"; return; } inp._open = Date.now(); };
+  const back = () => { if (inp._open && Date.now() - inp._open > 300) { inp._open = 0; setTimeout(() => { if (Date.now() - lastAdd > 3000 && (!inp.files || !inp.files.length)) picking(true); }, 350); } };
+  addEventListener("focus", back); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") back(); });
+  inp.addEventListener("cancel", () => { inp._open = 0; picking(false); });
   inp.onchange = () => { addFiles(inp.files); inp.value = ""; };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
   drop.ondragleave = () => drop.classList.remove("over");
@@ -428,12 +442,12 @@ async function pollNow() {
   if (polling || !S.pin || document.visibilityState !== "visible") return;
   polling = true;
   try {
-    if (S.oldServer) { await refresh(true); return; }      // server not updated yet: just re-list
+    if (S.oldServer) { if (!uploading()) await refresh(true); return; }      // server not updated yet: just re-list
     const r = await api("poll", { rev: S.rev, feed: S.rev == null });
     const changed = S.rev != null && r.rev !== S.rev;
     if (r.feed) onFeed(r.feed, S.rev == null);
     S.rev = r.rev;
-    if (changed || Date.now() - (S.lastList || 0) > 120000) await refresh(true);   // + a full check every 2 min for changes made straight in Drive
+    if ((changed || Date.now() - (S.lastList || 0) > 120000) && !uploading()) await refresh(true);   // + a full check every 2 min for changes made straight in Drive
   } catch (e) { if (/Unknown action/i.test(e.message)) S.oldServer = true; }
   finally { polling = false; }
 }
@@ -490,34 +504,51 @@ function drawStatus() {
   const t = up ? `⬆️ Uploading ${up} ${up > 1 ? "files" : "file"}… keep this screen open until it’s done.` : analysing && left ? `🔎 Sorting and finding faces · ${left} to go (you can close the site; it finishes in the background)` : bg ? `✓ All uploaded. ${bg} ${bg > 1 ? "photos are" : "photo is"} being sorted in the background (a few minutes); you can close the site.` : "";
   el.hidden = !t; el.textContent = t;
 }
+let qTimer = 0;
+function drawQueueSoon() { if (!qTimer) qTimer = setTimeout(() => { qTimer = 0; drawQueue(); }, 250); }
 function drawQueue() {
   const q = $("#memq"); if (!q) return;
+  clearTimeout(qTimer); qTimer = 0;
   const rows = queue.filter(r => r.state !== "Gone");
   q.hidden = !rows.length; drawStatus();
   if (!rows.length) return;
-  const done = rows.filter(r => r.state === "Done").length, failed = rows.filter(r => r.state === "Failed").length;
-  q.innerHTML = `<div class="mem-qhd"><b>${done} of ${rows.length} uploaded</b>${failed ? ` · <span class="bad">${failed} failed</span> <button class="mem-link" id="memretry">Retry</button>` : ""}${done + failed === rows.length ? ` <button class="mem-link" id="memclear">Clear</button>` : ""}</div>` +
-    rows.slice(-60).reverse().map(r => `<div class="mem-qr" id="q${r.key}">
-      <div class="mem-qt" ${r.thumb ? `style="background-image:url(${r.thumb})"` : ""}>${/^video/.test(mimeOf(r.f)) ? "<i>▶</i>" : ""}</div>
-      <div class="mem-qm"><b>${esc(r.f.name || "photo")}</b><span>${qText(r)}</span><div class="mem-bar2"><i style="width:${Math.round((r.state === "Done" ? 1 : r.p) * 100)}%"></i></div></div></div>`).join("");
+  if (Date.now() - lastAdd < 5000) picking(false);
+  let done = 0, failed = 0, total = 0, sent = 0;
+  for (const r of rows) { total += r.size || 0; sent += (r.state === "Done" ? 1 : r.p || 0) * (r.size || 0); if (r.state === "Done") done++; else if (r.state === "Failed") failed++; }
+  const left = rows.length - done - failed, pct = total ? Math.floor(sent / total * 100) : 0;
+  const show = rows.filter(r => r.state === "Failed").slice(0, 20)
+    .concat(rows.filter(r => r.state === "Uploading"))
+    .concat(rows.filter(r => ["Waiting", "Preparing", "Converting to JPEG", "Ready"].includes(r.state)).slice(0, 3))
+    .concat(rows.filter(r => r.state === "Done").slice(-4).reverse());
+  q.innerHTML = `<div class="mem-qhd"><b>${done} of ${rows.length} uploaded</b>${failed ? ` · <span class="bad">${failed} failed</span> <button class="mem-link" id="memretry">Retry</button>` : ""}${!left ? ` <button class="mem-link" id="memclear">Clear</button>` : ""}
+      <div class="mem-qtotal"><div class="mem-bar2"><i id="memqpct" style="width:${pct}%"></i></div><span id="memqtx">${left ? `${pct}% · ${mb(total - sent)} to go` : "All done"}</span></div></div>` +
+    show.map(r => `<div class="mem-qr" id="q${r.key}">
+      <div class="mem-qt" ${r.thumb ? `style="background-image:url(${r.thumb})"` : ""}>${/^video/.test(mimeOf(r.f)) ? "<i>▶</i>" : r.thumb ? "" : "<i>🖼</i>"}</div>
+      <div class="mem-qm"><b>${esc(r.f.name || "photo")}</b><span>${qText(r)}</span><div class="mem-bar2"><i style="width:${Math.round((r.state === "Done" ? 1 : r.p) * 100)}%"></i></div></div></div>`).join("") +
+    (left > show.filter(r => r.state !== "Done" && r.state !== "Failed").length ? `<p class="mem-qmore">+ ${left - show.filter(r => r.state !== "Done" && r.state !== "Failed").length} more waiting</p>` : "");
   const rt = $("#memretry"); if (rt) rt.onclick = () => { queue.forEach(r => { if (r.state === "Failed") { r.state = r.blob ? "Ready" : "Waiting"; r.p = 0; r.err = ""; r.url = null; } }); holdAwake(); drawQueue(); tick(); };
   const cl = $("#memclear"); if (cl) cl.onclick = () => { queue.forEach(r => r.state = "Gone"); drawQueue(); };
 }
+const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.max(0.1, n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + " MB";
 function qText(r) {
-  if (r.state === "Uploading") return "Uploading " + Math.round(r.p * 100) + "%";
+  if (r.state === "Uploading") return "Uploading " + Math.round(r.p * 100) + "%" + (r.size > 50e6 ? " of " + mb(r.size) : "");
   if (r.state === "Done") return "✓ Saved in Drive";
   if (r.state === "Failed") return `<span class="bad">✕ ${esc(r.err)}</span>`;
   if (r.state === "Ready") return "Queued";
   return r.state + "…";
 }
-function drawRow(r) { const el = $("#q" + r.key); if (!el) return drawQueue(); el.querySelector("span").innerHTML = qText(r); el.querySelector(".mem-bar2 i").style.width = Math.round((r.state === "Done" ? 1 : r.p) * 100) + "%"; }
+function drawRow(r) {   // cheap: touch only this row if it's on screen; the summary refreshes a few times a second
+  const el = document.getElementById("q" + r.key);
+  if (el) { el.querySelector("span").innerHTML = qText(r); el.querySelector(".mem-bar2 i").style.width = Math.round((r.state === "Done" ? 1 : r.p) * 100) + "%"; }
+  drawQueueSoon();
+}
 
 /* ---------- albums ---------- */
 const when = it => Number(it.takenAt) || Date.parse(it.uploadedAt) || 0;
 const isVid = it => /^video\//.test(it.mime);
 const cover = list => list.find(x => !isVid(x)) || list[0];
 let albumTimer = 0;
-function drawAlbumsSoon() { clearTimeout(albumTimer); albumTimer = setTimeout(drawAlbums, 700); }
+function drawAlbumsSoon() { clearTimeout(albumTimer); albumTimer = setTimeout(drawAlbums, uploading() ? 3000 : 700); }
 function setBg(el, u) { if (el && u) { el.style.backgroundImage = `url(${u})`; el.classList.add("on"); } }
 function drawAlbums() {
   const box = $("#memalbums"); if (!box) return;
@@ -644,6 +675,39 @@ function hookGrid(box, list, ctx = {}) {
   });
 }
 
+/* ---------- delete: instant on screen, then Drive in the background (many at once) ---------- */
+let delPending = 0, delFailed = [];
+async function deleteItems(ids) {
+  const set = new Set(ids), gone = S.items.filter(x => set.has(x.id));
+  S.items = S.items.filter(x => !set.has(x.id)); buildGroups(); drawAlbums();
+  delPending += ids.length; delToast();
+  const failed = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    let ok = false;
+    if (!S.noDeleteMany) {
+      try { const r = await api("deleteMany", { ids: chunk, who: S.who, dev: DEV }); (r.failed || []).forEach(id => failed.push(id)); ok = true; }
+      catch (e) { if (/Unknown action/i.test(e.message)) S.noDeleteMany = true; else { chunk.forEach(id => failed.push(id)); ok = true; } }
+    }
+    if (!ok) {                       // older server: one by one, 6 at a time
+      const work = chunk.slice();
+      await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { while (work.length) { const id = work.shift(); try { await api("delete", { id, who: S.who, dev: DEV }); } catch (e) { failed.push(id); } } }));
+    }
+    delPending -= chunk.length; delToast();
+  }
+  if (failed.length) {               // put back what couldn't be deleted
+    const back = new Set(failed);
+    S.items = S.items.concat(gone.filter(x => back.has(x.id))).sort((a, c) => when(c) - when(a)); buildGroups(); drawAlbums();
+    alert(`${failed.length} couldn’t be deleted. Check your connection and try again.`);
+  }
+}
+function delToast() {
+  let t = document.querySelector(".mem-deltoast");
+  if (!delPending) { if (t) { t.textContent = "✓ Deleted · moved to the Google Drive bin"; setTimeout(() => t.remove(), 2500); } return; }
+  if (!t) { t = document.createElement("div"); t.className = "mem-toast mem-deltoast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = `🗑 Deleting ${delPending}… you can keep browsing`;
+}
+
 /* ---------- select many photos → delete / "not this person" (stays on the same page) ---------- */
 function startSelect(box) {
   box.sel = new Set(); box.classList.add("selecting");
@@ -667,13 +731,9 @@ function startSelect(box) {
     if (k === "del") {
       const n = ids.length;
       if (!confirm(`Delete ${n} ${n > 1 ? "items" : "item"}?\nThey’re removed from the website and moved to the Google Drive bin (you can restore them from there for 30 days).`)) return;
-      bar.querySelectorAll("button").forEach(b => b.disabled = true);
-      const label = bar.querySelector('[data-s="n"]'); let done = 0; const failed = [];
-      const work = ids.slice();
-      const worker = async () => { while (work.length) { const id = work.shift(); try { await api("delete", { id, who: S.who, dev: DEV }); S.items = S.items.filter(x => x.id !== id); } catch (err) { failed.push(id); } done++; label.textContent = `Deleting ${done} of ${n}…`; } };
-      await Promise.all([worker(), worker(), worker()]);
-      buildGroups(); stopSelect(box); after(box);
-      if (failed.length) alert(`${failed.length} couldn’t be deleted. Check your connection and try again.`);
+      stopSelect(box);
+      deleteItems(ids);            // gone from the screen now; Drive catches up in the background
+      after(box);
     }
   };
   selCount(box);
@@ -796,10 +856,7 @@ function openViewer(list, i, ctx) {
       if (!list.length) o.close(); else { at = Math.min(at, list.length - 1); show(); }
     }
     if (k === "del" && confirm("Delete this " + (isVid(it) ? "video" : "photo") + "?\nIt’s removed from the website and moved to the Google Drive bin (you can restore it from there for 30 days).")) {
-      a.textContent = "Deleting…";
-      try { await api("delete", { id: it.id, who: S.who, dev: DEV }); }
-      catch (err) { a.textContent = err.message; return; }
-      S.items = S.items.filter(x => x.id !== it.id); buildGroups();
+      deleteItems([it.id]);
       list.splice(at, 1); ctx && ctx.redraw && ctx.redraw(); drawAlbums();
       if (!list.length) o.close(); else { at = Math.min(at, list.length - 1); show(); }
     }

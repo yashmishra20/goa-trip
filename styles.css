@@ -603,3 +603,14 @@ details.alts ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}details.alts l
 .mem-toast>span{flex:1;min-width:0;line-height:1.35}
 @keyframes toastin2{from{opacity:0;transform:translateY(16px)}}
 @media (min-width:761px){.mem-toast{left:50%;right:auto;width:min(520px,calc(100vw - 48px));transform:translateX(-50%);animation-name:toastin}}
+/* memories: big batches */
+.mem-qtotal{display:flex;align-items:center;gap:10px;margin-top:8px}
+.mem-qtotal .mem-bar2{flex:1;margin:0;height:6px}
+.mem-qtotal span{font-size:13px;color:var(--mut);white-space:nowrap}
+.mem-qmore{margin:8px 4px 2px;font-size:13px;color:var(--mut)}
+.mem-qt i{font-style:normal}
+.mem-picking{display:flex;align-items:center;gap:10px;background:#FFF3D6;border:1px solid rgba(242,182,50,.6);border-radius:var(--r-sm);padding:12px 14px;font-size:14px;margin:0}
+.mem-spin{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(27,20,16,.2);border-top-color:var(--laterite);animation:memspin .8s linear infinite}
+@keyframes memspin{to{transform:rotate(360deg)}}
+.mem-grid:has(.mem-q[hidden]):has(.mem-picking:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:820px){.mem-grid:has(.mem-q[hidden]):has(.mem-picking:not([hidden])){grid-template-columns:1fr}}
