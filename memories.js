@@ -462,7 +462,7 @@ function onFeed(feed, first) {
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 function evText(ev) {
   const who = ev.dev === DEV ? "You" : ev.who || "Someone";
-  if (ev.k === "add") return `<b>${esc(who)}</b> added ${plural(ev.n, "photo")}`;
+  if (ev.k === "add") { const its = evItems(ev), v = its.filter(isVid).length; return `<b>${esc(who)}</b> added ${v && v === its.length && its.length === ev.n ? plural(v, "video") : v ? plural(ev.n - v, "photo") + " & " + plural(v, "video") : plural(ev.n, "photo")}`; }
   if (ev.k === "del") return `<b>${esc(who)}</b> deleted ${plural(ev.n, "photo")}`;
   if (ev.k === "drive") return `${plural(ev.n, "photo")} added straight in <b>Google Drive</b>`;
   if (ev.k === "drivedel") return `${plural(ev.n, "photo")} removed in <b>Google Drive</b>`;
